@@ -181,7 +181,7 @@ MHSpace/
 ## 发布
 
 ```bash
-./release-dmg.sh 1.2      # 打包 dist/MH_Space_Pro-1.2-macos-arm64.dmg 并创建/更新 Release
+./release-dmg.sh 1.2.1    # 打包 dist/MH_Space_Pro-1.2-macos-arm64.dmg 并创建/更新 Release
 ```
 
 脚本依赖钥匙串里 `github.com` 的访问令牌（仓库级已配置 `credential.helper=osxkeychain`）。GitHub 直连在国内网络下不稳定，本仓库已配置 `http.proxy=http://127.0.0.1:7897` 与 `http.version=HTTP/1.1`，偶发 TLS 报错重试即可。
@@ -191,6 +191,10 @@ MHSpace/
 ## 更新日志
 
 > 完整、逐条的历史记录见 [CHANGELOG.md](CHANGELOG.md)，这里只保留摘要。
+
+### 1.2.1
+
+- 修复浅色模式下**窗格顶部路径栏（面包屑条）仍是灰黑色**的问题（三窗格布局下三条都是深灰白字）。原因同 1.2：`setActive` 里用 `withAlphaComponent(...).cgColor` 给 layer 上色，深色启动时把颜色烘焙死了。现在路径栏底色/边框、窗格工具条边框、工具条按钮高亮统一走动态取色。
 
 ### 1.2
 

@@ -125,9 +125,7 @@ final class ShortcutRecorder: NSView {
     private func updateDisplay() {
         let active = window?.firstResponder === self
         label.stringValue = active ? L("按下快捷键…") : shortcut.displayString
-        layer?.borderColor = active
-            ? NSColor.controlAccentColor.cgColor
-            : NSColor.separatorColor.cgColor
+        applyLayerBorder(active ? NSColor.controlAccentColor : NSColor.separatorColor)
     }
 
     private static func keyName(for code: UInt16) -> String {
@@ -228,9 +226,7 @@ final class ModifierRecorder: NSView {
     private func updateDisplay() {
         let active = window?.firstResponder === self
         label.stringValue = active ? L("按下修饰键…") : AppSettings.iconResizeModifier.title
-        layer?.borderColor = active
-            ? NSColor.controlAccentColor.cgColor
-            : NSColor.separatorColor.cgColor
+        applyLayerBorder(active ? NSColor.controlAccentColor : NSColor.separatorColor)
     }
 
     private static func modifier(for flags: NSEvent.ModifierFlags) -> IconResizeModifier? {

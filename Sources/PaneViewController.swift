@@ -1092,9 +1092,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     private func setActionButton(_ button: NSButton, highlighted: Bool) {
-        button.layer?.backgroundColor = highlighted
-            ? NSColor.controlAccentColor.withAlphaComponent(0.34).cgColor
-            : NSColor.clear.cgColor
+        button.applyLayerBackground(highlighted ? NSColor.controlAccentColor : NSColor.clear,
+                                    alpha: highlighted ? 0.34 : 1)
         button.contentTintColor = highlighted ? .controlAccentColor : .labelColor
     }
 
@@ -1917,15 +1916,14 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func setActive(_ active: Bool) {
         guard isActivePane != active else { return }
         isActivePane = active
-        toolbarView.layer?.borderColor = active
-            ? NSColor.controlAccentColor.withAlphaComponent(0.55).cgColor
-            : NSColor.clear.cgColor
-        pathBarView.layer?.borderColor = active
-            ? NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor
-            : NSColor.separatorColor.cgColor
-        pathBarView.layer?.backgroundColor = active
-            ? NSColor.controlBackgroundColor.withAlphaComponent(0.70).cgColor
-            : NSColor.controlBackgroundColor.withAlphaComponent(0.45).cgColor
+        // 注意：不能先 withAlphaComponent 再取 cgColor，否则语义色会被按当前外观“烤死”，
+        // 切换浅/深色后路径栏底色会停在旧外观（浅色下变成灰黑色条）。
+        toolbarView.applyLayerBorder(active ? NSColor.controlAccentColor : NSColor.clear,
+                                     alpha: active ? 0.55 : 1)
+        pathBarView.applyLayerBorder(active ? NSColor.controlAccentColor : NSColor.separatorColor,
+                                     alpha: active ? 0.85 : 1)
+        pathBarView.applyLayerBackground(NSColor.controlBackgroundColor,
+                                         alpha: active ? 0.70 : 0.45)
         titleLabel.textColor = active ? .labelColor : .secondaryLabelColor
     }
 
