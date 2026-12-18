@@ -76,7 +76,7 @@
 - 右键菜单：常用项目可勾选启用/禁用并排序，新版本新增项对老用户自动可见。
 - 中英双语界面，切换后重启生效。
 - 开机自启（写入 `~/Library/LaunchAgents`，需把 App 放在 `/Applications`）。
-- 关闭窗口即隐藏到后台，截图与全局快捷键仍可用；菜单「彻底退出」才真正退出。
+- 关闭窗口即隐藏到后台，截图与全局快捷键仍可用；Dock 右键「退出」/ `⌘Q` 会真正退出进程。
 
 ---
 
@@ -181,7 +181,7 @@ MHSpace/
 ## 发布
 
 ```bash
-./release-dmg.sh 1.2.1    # 打包 dist/MH_Space_Pro-1.2-macos-arm64.dmg 并创建/更新 Release
+./release-dmg.sh 1.2.2    # 打包 dist/MH_Space_Pro-1.2-macos-arm64.dmg 并创建/更新 Release
 ```
 
 脚本依赖钥匙串里 `github.com` 的访问令牌（仓库级已配置 `credential.helper=osxkeychain`）。GitHub 直连在国内网络下不稳定，本仓库已配置 `http.proxy=http://127.0.0.1:7897` 与 `http.version=HTTP/1.1`，偶发 TLS 报错重试即可。
@@ -191,6 +191,12 @@ MHSpace/
 ## 更新日志
 
 > 完整、逐条的历史记录见 [CHANGELOG.md](CHANGELOG.md)，这里只保留摘要。
+
+### 1.2.2
+
+- **修复 Dock 右键「退出」退不掉**：此前 `applicationShouldTerminate` 把用户主动退出改写成“隐藏到后台”，所以在 Dock 里点退出看起来毫无反应，只能 ⌥ 强制退出。现在用户主动退出（Dock 退出、`⌘Q`、菜单「退出」）一律真正结束进程；只关窗口仍是隐藏后台、截图热键继续可用。
+- 应用菜单补上标准 `⌘Q`「退出 MH Space Pro」项（此前菜单里没有 ⌘Q，按下没有任何反应）。
+- **修复 Finder / Dock 里 App 图标显示为空白通用图标**：包内 `MH Space Pro.icns` 与 `CFBundleIconFile` 本身是正常的（重新注册后 `NSWorkspace` 能取到紫色 MH 图标），是反复重建同一路径后 LaunchServices / Finder 的图标缓存没刷新。`build.sh` 结束时现在会 `touch` 包体并 `lsregister -f`，重建后图标不再需要手动清理缓存。
 
 ### 1.2.1
 
