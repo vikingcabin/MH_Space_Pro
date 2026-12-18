@@ -1,6 +1,6 @@
 //
 //  SessionMonitor.m
-//  XSpace
+//  MH Space Pro
 //
 //  移植自 Mousecape 的会话监听机制，使自定义光标在登录 / 用户切换 /
 //  显示器重配置后仍保持生效，而不是被 macOS 重置为系统默认光标。
@@ -23,19 +23,19 @@ static NSDictionary *     sCapeDict = nil;   // 已补齐兼容别名的主题�
 static int                sApplyToken = 0;   // 每次重应用递增，用于和旧回调隔离
 
 // 简单文件日志，便于排查“开机后光标未恢复”：
-// ~/Library/Logs/XSpace/cursor.log
+// ~/Library/Logs/MH Space Pro/cursor.log
 static void XSLog(NSString *format, ...) {
     va_list args;
     va_start(args, format);
     NSString *message = [[NSString alloc] initWithFormat:format arguments:args];
     va_end(args);
 
-    NSLog(@"[XSpaceCursor] %@", message);
+    NSLog(@"[MH_Space_ProCursor] %@", message);
 
     static dispatch_once_t onceToken;
     static char logPathBuf[PATH_MAX];
     dispatch_once(&onceToken, ^{
-        NSString *logsDir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/XSpace"];
+        NSString *logsDir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/MH Space Pro"];
         [[NSFileManager defaultManager] createDirectoryAtPath:logsDir
                                   withIntermediateDirectories:YES
                                                    attributes:nil
@@ -190,7 +190,7 @@ void MCStartSessionMonitorWithPath(NSString *capePath) {
     NSApplicationLoad();
 
     SCDynamicStoreRef store = SCDynamicStoreCreate(NULL,
-                                                   CFSTR("legacy.bundle.id.early.cursor"),
+                                                   CFSTR("legacy.bundle.id.cursor"),
                                                    consoleUserChanged, NULL);
     if (!store) { XSLog(@"SCDynamicStoreCreate failed"); return; }
 

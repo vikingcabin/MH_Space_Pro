@@ -853,13 +853,13 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(applyAppearanceSettings),
-            name: .xspaceAppearanceChanged,
+            name: .mhSpaceProAppearanceChanged,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screenshotSaved(_:)),
-            name: .xspaceScreenshotSaved,
+            name: .mhSpaceProScreenshotSaved,
             object: nil
         )
         startAutoRefresh()
@@ -1375,7 +1375,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         let next = min(256, max(40, current + step))
         guard next != current else { return }
         AppSettings.setIconSize(next, for: index)
-        NotificationCenter.default.post(name: .xspaceAppearanceChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
     }
 
     @objc func applyAppearanceSettings() {
@@ -2518,7 +2518,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         return item
     }
 
-    /// 剪贴板中是否有可粘贴的文件（XSpace 内部复制/剪切，或系统文件 URL）
+    /// 剪贴板中是否有可粘贴的文件（MH Space Pro 内部复制/剪切，或系统文件 URL）
     private func clipboardHasFiles() -> Bool {
         let pasteboard = NSPasteboard.general
         if let marker = pasteboard.string(forType: FileClipboard.markerType),

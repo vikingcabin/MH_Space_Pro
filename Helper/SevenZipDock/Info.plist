@@ -9,7 +9,7 @@
     <key>CFBundleIconFile</key>
     <string>SevenZipDock.png</string>
     <key>CFBundleIdentifier</key>
-    <string>legacy.bundle.id.early.sevenzipdock</string>
+    <string>legacy.bundle.id.sevenzipdock</string>
     <key>CFBundleName</key>
     <string>7-Zip</string>
     <key>CFBundleDisplayName</key>

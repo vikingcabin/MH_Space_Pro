@@ -664,20 +664,20 @@ final class BulkRenameWindowController: NSWindowController, NSTableViewDataSourc
         openDebugEditorIfNeeded()
     }
 
-    /// 自动化/排查用：XSPACE_BULK_APPLY_KIND + XSPACE_BULK_APPLY_TEXT 预置一条规则
+    /// 自动化/排查用：MHSPACE_BULK_APPLY_KIND + MHSPACE_BULK_APPLY_TEXT 预置一条规则
     private func applyDebugSeeds() {
         let environment = ProcessInfo.processInfo.environment
-        guard let kindName = environment["XSPACE_BULK_APPLY_KIND"],
+        guard let kindName = environment["MHSPACE_BULK_APPLY_KIND"],
               let kind = RenameRuleKind(rawValue: kindName) else { return }
         var rule = RenameRule(kind: kind)
-        rule.text = environment["XSPACE_BULK_APPLY_TEXT"] ?? ""
-        rule.replacement = environment["XSPACE_BULK_APPLY_REPLACEMENT"] ?? ""
+        rule.text = environment["MHSPACE_BULK_APPLY_TEXT"] ?? ""
+        rule.replacement = environment["MHSPACE_BULK_APPLY_REPLACEMENT"] ?? ""
         rules.append(rule)
     }
 
-    /// 自动化/排查用：XSPACE_BULK_RULE_KIND 直接打开对应规则的配置面板
+    /// 自动化/排查用：MHSPACE_BULK_RULE_KIND 直接打开对应规则的配置面板
     private func openDebugEditorIfNeeded() {
-        guard let kindName = ProcessInfo.processInfo.environment["XSPACE_BULK_RULE_KIND"],
+        guard let kindName = ProcessInfo.processInfo.environment["MHSPACE_BULK_RULE_KIND"],
               let kind = RenameRuleKind(rawValue: kindName) else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

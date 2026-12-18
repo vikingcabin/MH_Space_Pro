@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSREGION_H
-#define XSPACE_CGS_GUARD_CGSREGION_H
+#ifndef MHSPACE_CGS_GUARD_CGSREGION_H
+#define MHSPACE_CGS_GUARD_CGSREGION_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -109,4 +109,4 @@ CG_EXTERN void CGSReleaseRegionEnumerator(CGSRegionEnumeratorObj enumerator);
 /*! Gets the next rect of a region. */
 CG_EXTERN CGRect* CGSNextRect(CGSRegionEnumeratorObj enumerator);
 
-#endif /* XSPACE_CGS_GUARD_CGSREGION_H */
+#endif /* MHSPACE_CGS_GUARD_CGSREGION_H */

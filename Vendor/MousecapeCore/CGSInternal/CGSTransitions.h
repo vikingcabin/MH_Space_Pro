@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSTRANSITIONS_H
-#define XSPACE_CGS_GUARD_CGSTRANSITIONS_H
+#ifndef MHSPACE_CGS_GUARD_CGSTRANSITIONS_H
+#define MHSPACE_CGS_GUARD_CGSTRANSITIONS_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -74,4 +74,4 @@ CG_EXTERN CGError CGSInvokeTransition(CGSConnectionID cid, CGSTransitionID trans
 /*! Releases a transition. */
 CG_EXTERN CGError CGSReleaseTransition(CGSConnectionID cid, CGSTransitionID transition);
 
-#endif /* XSPACE_CGS_GUARD_CGSTRANSITIONS_H */
+#endif /* MHSPACE_CGS_GUARD_CGSTRANSITIONS_H */

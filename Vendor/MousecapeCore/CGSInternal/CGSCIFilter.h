@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSCIFILTER_H
-#define XSPACE_CGS_GUARD_CGSCIFILTER_H
+#ifndef MHSPACE_CGS_GUARD_CGSCIFILTER_H
+#define MHSPACE_CGS_GUARD_CGSCIFILTER_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -44,4 +44,4 @@ CG_EXTERN CGError CGSSetCIFilterValuesFromDictionary(CGSConnectionID cid, CGSCIF
 /*! Releases a CIFilter. */
 CG_EXTERN CGError CGSReleaseCIFilter(CGSConnectionID cid, CGSCIFilterID filter);
 
-#endif /* XSPACE_CGS_GUARD_CGSCIFILTER_H */
+#endif /* MHSPACE_CGS_GUARD_CGSCIFILTER_H */

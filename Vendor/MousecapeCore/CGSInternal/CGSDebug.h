@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSDEBUG_H
-#define XSPACE_CGS_GUARD_CGSDEBUG_H
+#ifndef MHSPACE_CGS_GUARD_CGSDEBUG_H
+#define MHSPACE_CGS_GUARD_CGSDEBUG_H
 #import <AppKit/AppKit.h>
 /*
  * Routines for debugging the window server and application drawing.
@@ -112,4 +112,4 @@ CG_EXTERN CGError CGSSetDebugOptions(int options);
 /*! Queries the server about its performance. This is how Quartz Debug gets the FPS meter, but not the CPU meter (for that it uses host_processor_info). Quartz Debug subtracts 25 so that it is at zero with the minimum FPS. */
 CG_EXTERN CGError CGSGetPerformanceData(CGSConnectionID cid, float *outFPS, float *unk, float *unk2, float *unk3);
 
-#endif /* XSPACE_CGS_GUARD_CGSDEBUG_H */
+#endif /* MHSPACE_CGS_GUARD_CGSDEBUG_H */

@@ -1,6 +1,6 @@
 //
 //  MousecapeBridge.h
-//  XSpace
+//  MH Space Pro
 //
 //  为 Swift 设置页提供的精简接口；底层实现来自 Alex Zielenski 的 Mousecape。
 //

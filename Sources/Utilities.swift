@@ -11,7 +11,7 @@ enum ScreenCapture {
     /// 先抓取当前屏幕位图，覆盖层出现前的画面会作为编辑底图。
     static func screenImage() -> NSImage? {
         let tempURL = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("xspace_screen_\(UUID().uuidString).png")
+            .appendingPathComponent("mh_space_pro_screen_\(UUID().uuidString).png")
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         task.arguments = ["-x", "-t", "png", tempURL.path]
@@ -41,7 +41,7 @@ enum ScreenCapture {
         }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
-        let base = L("XSpace 截图 \(formatter.string(from: Date()))")
+        let base = L("MH Space Pro 截图 \(formatter.string(from: Date()))")
         var url = directory.appendingPathComponent("\(base).png")
         var index = 2
         while FileManager.default.fileExists(atPath: url.path) {
@@ -1333,7 +1333,7 @@ final class ScreenshotEditorController: NSObject {
         editor?.commitPendingText()
         guard let image = editor?.resultImage() else { close(); return }
         if let url = ScreenCapture.saveScreenshot(image) {
-            NotificationCenter.default.post(name: .xspaceScreenshotSaved, object: url)
+            NotificationCenter.default.post(name: .mhSpaceProScreenshotSaved, object: url)
         }
         close()
     }

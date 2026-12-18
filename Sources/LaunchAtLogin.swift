@@ -1,11 +1,11 @@
 import Foundation
 import Darwin
 
-/// 开机自启动：通过用户级 LaunchAgent 在登录后自动运行 XSpace。
+/// 开机自启动：通过用户级 LaunchAgent 在登录后自动运行 MH Space Pro。
 /// 直接启动已安装 App 的可执行文件并带 `--launch-background` 参数，
 /// 保证登录后完全隐藏到后台、不在 Dock 最小化区留下窗口缩略图。
 enum LaunchAtLogin {
-    static let label = "legacy.bundle.id.early.startup"
+    static let label = "legacy.bundle.id.startup"
 
     static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -20,12 +20,12 @@ enum LaunchAtLogin {
     @discardableResult
     static func setEnabled(_ enabled: Bool) -> Bool {
         if enabled {
-            let appPath = "/Applications/XSpace.app"
+            let appPath = "/Applications/MH Space Pro.app"
             guard FileManager.default.fileExists(atPath: appPath) else { return false }
             let plist: [String: Any] = [
                 "Label": label,
                 // 直接启动二进制并传标记：`open -a` 会激活 App，导致刚最小化的窗口被重新显示
-                "ProgramArguments": [appPath + "/Contents/MacOS/XSpace", "--launch-background"],
+                "ProgramArguments": [appPath + "/Contents/MacOS/MH Space Pro", "--launch-background"],
                 "RunAtLoad": true,
                 "KeepAlive": false,
                 "ProcessType": "Interactive"

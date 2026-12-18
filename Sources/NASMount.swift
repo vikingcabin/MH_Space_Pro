@@ -19,7 +19,36 @@ struct NASMount: Codable, Equatable {
 
 /// Keychain 封装：把 NAS 密码存成 generic password，绝不进 UserDefaults。
 enum NASKeychain {
-    private static let service = "legacy.bundle.id.early.nas"
+    private static let service = "legacy.bundle.id.nas"
+    /// 旧服务名（改名前的 XSpace），只用于把已保存的密码搬到新服务名下
+    private static let legacyService = "legacy.bundle.id.early.nas"
+
+    /// 改名后一次性迁移：旧服务名下的密码逐条复制到新服务名，新名字已有的条目保留胜利
+    static func migrateLegacyService() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: legacyService,
+            kSecReturnAttributes as String: true,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let items = result as? [[String: Any]] else { return }
+        for item in items {
+            guard let acct = item[kSecAttrAccount as String] as? String,
+                  let data = item[kSecValueData as String] as? Data else { continue }
+            let add: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: acct,
+                kSecValueData as String: data,
+                kSecAttrLabel as String: "MH Space Pro NAS: \(acct)"
+            ]
+            // 新服务名里已有同一账号的密码时跳过，用户后来改过的密码优先
+            _ = SecItemAdd(add as CFDictionary, nil)
+        }
+    }
 
     /// 用 host + username + share 组成唯一 account，支持同一 NAS 不同共享用不同账号
     private static func account(host: String, username: String, share: String) -> String {
@@ -35,7 +64,7 @@ enum NASKeychain {
         ]
         let attrs: [String: Any] = [
             kSecValueData as String: password.data(using: .utf8)!,
-            kSecAttrLabel as String: "XSpace NAS: \(host)/\(share)"
+            kSecAttrLabel as String: "MH Space Pro NAS: \(host)/\(share)"
         ]
         let status = SecItemAdd(query.merging(attrs) { _, new in new } as CFDictionary, nil)
         if status == errSecDuplicateItem {
@@ -73,7 +102,7 @@ enum NASKeychain {
 final class NASManager {
     static let shared = NASManager()
 
-    private let queue = DispatchQueue(label: "legacy.bundle.id.early.nas", qos: .utility)
+    private let queue = DispatchQueue(label: "legacy.bundle.id.nas", qos: .utility)
     private var keepAliveTimer: Timer?
     private var isKeepingAlive = false
 
@@ -96,7 +125,7 @@ final class NASManager {
     /// 挂载点路径：放在应用自己的目录下（无需 /Volumes 的管理员权限），由侧边栏主动列出
     func mountPath(for mount: NASMount) -> String {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("XSpace/NASMounts", isDirectory: true)
+            .appendingPathComponent("MH_Space_Pro/NASMounts", isDirectory: true)
         return base.appendingPathComponent(mount.share, isDirectory: true).path
     }
 
@@ -215,7 +244,7 @@ final class NASManager {
         let configured = Set(AppSettings.nasMounts.map { mountPath(for: $0) })
         // 只清理由本 App 管理的 NASMounts 目录，绝不碰系统其它挂载
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("XSpace/NASMounts", isDirectory: true).path
+            .appendingPathComponent("MH_Space_Pro/NASMounts", isDirectory: true).path
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: base) else { return }
         for name in names {
             let path = (base as NSString).appendingPathComponent(name)
@@ -277,7 +306,7 @@ final class NASManager {
             }
             if changed {
                 DispatchQueue.main.async {
-                    NotificationCenter.default.post(name: .xspaceCustomPathsChanged, object: nil)
+                    NotificationCenter.default.post(name: .mhSpaceProCustomPathsChanged, object: nil)
                 }
             }
         }

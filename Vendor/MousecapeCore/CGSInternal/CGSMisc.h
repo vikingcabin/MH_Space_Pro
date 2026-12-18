@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSMISC_H
-#define XSPACE_CGS_GUARD_CGSMISC_H
+#ifndef MHSPACE_CGS_GUARD_CGSMISC_H
+#define MHSPACE_CGS_GUARD_CGSMISC_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -70,4 +70,4 @@ CG_EXTERN char *CGSErrorString(CGError error);
 CG_EXTERN bool CGSIsSecureEventInputSet(void);
 CG_EXTERN CGError CGSSetSecureEventInput(CGSConnectionID cid, bool useSecureInput);
 
-#endif /* XSPACE_CGS_GUARD_CGSMISC_H */
+#endif /* MHSPACE_CGS_GUARD_CGSMISC_H */

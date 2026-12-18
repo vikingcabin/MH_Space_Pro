@@ -62,7 +62,7 @@ enum FileIconResolver {
     private static let lock = NSLock()
     private static let supportDir: URL? = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        return base?.appendingPathComponent("XSpace/FileIcons", isDirectory: true)
+        return base?.appendingPathComponent("MH_Space_Pro/FileIcons", isDirectory: true)
     }()
 
     static func clearCache() {
@@ -163,7 +163,7 @@ enum FileIconSystemApply {
         let confirm = NSAlert()
         confirm.messageText = clear ? L("清除系统图标") : L("确认应用到整个系统")
         confirm.informativeText = clear
-            ? L("将清除 \(scope.title) 中匹配文件上由 XSpace 写入的自定义图标。")
+            ? L("将清除 \(scope.title) 中匹配文件上由 MH Space Pro 写入的自定义图标。")
             : L("将修改 \(scope.title) 中所有匹配文件的 Finder 图标，数量可能很多。")
         confirm.addButton(withTitle: clear ? L("清除") : L("开始"))
         confirm.addButton(withTitle: L("取消"))
@@ -312,7 +312,7 @@ final class IconSettingsView: NSView {
 
         let card = SettingCardView(frame: NSRect(x: 8, y: 14, width: 528, height: 74))
         addSubview(card)
-        let hint = NSTextField(labelWithString: L("自定义图标会立即在 XSpace 中显示；系统范围需要点下面的按钮写入文件图标。"))
+        let hint = NSTextField(labelWithString: L("自定义图标会立即在 MH Space Pro 中显示；系统范围需要点下面的按钮写入文件图标。"))
         hint.frame = NSRect(x: 34, y: 62, width: 492, height: 18)
         hint.font = NSFont.systemFont(ofSize: 10)
         hint.textColor = .tertiaryLabelColor
@@ -331,14 +331,14 @@ final class IconSettingsView: NSView {
         reset.bezelStyle = .rounded
         addSubview(reset)
 
-        if let raw = ProcessInfo.processInfo.environment["XSPACE_ICON_CATEGORY"],
+        if let raw = ProcessInfo.processInfo.environment["MHSPACE_ICON_CATEGORY"],
            let index = Int(raw), (0..<3).contains(index) {
             category = index
             segmented.selectedSegment = index
         }
 
         observer = NotificationCenter.default.addObserver(
-            forName: .xspaceFileIconsChanged, object: nil, queue: .main
+            forName: .mhSpaceProFileIconsChanged, object: nil, queue: .main
         ) { [weak self] _ in self?.reloadGrid() }
         reloadGrid()
     }

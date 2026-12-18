@@ -311,7 +311,7 @@ final class ArchiveBrowserController: NSWindowController, NSTableViewDataSource,
     init(archive: URL) {
         self.archive = archive
         self.tempRoot = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("XSpace-7z-view-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MH_Space_Pro-7z-view-\(UUID().uuidString)", isDirectory: true)
         self.rootURL = tempRoot
         self.currentURL = tempRoot
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 560),
@@ -397,7 +397,7 @@ final class ArchiveBrowserController: NSWindowController, NSTableViewDataSource,
         scroll.documentView = tableView
         root.addSubview(scroll)
 
-        let hint = NSTextField(labelWithString: L("提示：Shift/Command 点选或在空白处框选多个文件，拖放到 XSpace 窗口即可解压；双击文件先解压再打开。"))
+        let hint = NSTextField(labelWithString: L("提示：Shift/Command 点选或在空白处框选多个文件，拖放到 MH Space Pro 窗口即可解压；双击文件先解压再打开。"))
         hint.frame = NSRect(x: 12, y: 512, width: 700, height: 16)
         hint.font = .systemFont(ofSize: 10)
         hint.textColor = .tertiaryLabelColor
@@ -545,7 +545,7 @@ final class ArchiveBrowserController: NSWindowController, NSTableViewDataSource,
     }
 
     /// 拖放源：NSTableView 会为所有选中行调用这里，因此框选/多选的一批文件会一起进入剪贴板。
-    /// 附加私有标记后，XSpace 主窗口知道这是从压缩包拖出的，强制按“复制”处理。
+    /// 附加私有标记后，MH Space Pro 主窗口知道这是从压缩包拖出的，强制按“复制”处理。
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
         guard row < items.count else { return nil }
         return FinderDragItem(items[row].url,

@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSWINDOW_H
-#define XSPACE_CGS_GUARD_CGSWINDOW_H
+#ifndef MHSPACE_CGS_GUARD_CGSWINDOW_H
+#define MHSPACE_CGS_GUARD_CGSWINDOW_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -194,4 +194,4 @@ CG_EXTERN CGError CGSUnregisterWindowWithSystemStatusBar(CGSConnectionID cid, CG
 /*! Rearranges items in the system status bar. You should call this after registering or unregistering a status item or changing the window's width. */
 CG_EXTERN CGError CGSAdjustSystemStatusBarWindows(CGSConnectionID cid);
 
-#endif /* XSPACE_CGS_GUARD_CGSWINDOW_H */
+#endif /* MHSPACE_CGS_GUARD_CGSWINDOW_H */

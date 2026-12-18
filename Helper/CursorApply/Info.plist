@@ -7,7 +7,7 @@
     <key>CFBundleExecutable</key>
     <string>CursorApply</string>
     <key>CFBundleIdentifier</key>
-    <string>legacy.bundle.id.early.cursorapply</string>
+    <string>legacy.bundle.id.cursorapply</string>
     <key>CFBundleName</key>
     <string>CursorApply</string>
     <key>CFBundleDisplayName</key>

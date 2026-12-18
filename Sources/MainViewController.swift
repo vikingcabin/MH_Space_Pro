@@ -103,11 +103,11 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(updateGlobalWallpaper),
-            name: .xspaceAppearanceChanged, object: nil
+            name: .mhSpaceProAppearanceChanged, object: nil
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(layoutSettingChanged),
-            name: .xspaceLayoutChanged, object: nil
+            name: .mhSpaceProLayoutChanged, object: nil
         )
     }
 
@@ -360,7 +360,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
             AppSettings.setIconSize(64, for: index)
             AppSettings.setTextSize(12, for: index)
         }
-        NotificationCenter.default.post(name: .xspaceAppearanceChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
     }
 
     @objc private func showGlobalSettingsMenu(_ sender: NSButton) {
@@ -384,7 +384,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
     @objc private func globalToggleHideExtensions() {
         AppSettings.hideKnownExtensions.toggle()
-        NotificationCenter.default.post(name: .xspaceAppearanceChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
     }
 
     /// 首次布局后按比例划分各层 split；用户后续拖动不会被反复重置
@@ -490,7 +490,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
     }
 
     private func windowTitle() -> String {
-        "XSpace — \(activePane.currentURL.lastPathComponent)"
+        "MH Space Pro — \(activePane.currentURL.lastPathComponent)"
     }
 
     private func updatePaneBorders() {

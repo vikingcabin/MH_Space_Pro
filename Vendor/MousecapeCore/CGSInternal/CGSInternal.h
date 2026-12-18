@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSINTERNAL_H
-#define XSPACE_CGS_GUARD_CGSINTERNAL_H
+#ifndef MHSPACE_CGS_GUARD_CGSINTERNAL_H
+#define MHSPACE_CGS_GUARD_CGSINTERNAL_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -51,4 +51,4 @@
 #include "CGSWindow.h"
 #include "CGSWorkspace.h"
 
-#endif /* XSPACE_CGS_GUARD_CGSINTERNAL_H */
+#endif /* MHSPACE_CGS_GUARD_CGSINTERNAL_H */

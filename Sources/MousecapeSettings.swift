@@ -158,7 +158,7 @@ enum MousecapeThemes {
 
     /// 把补齐后的主题写到临时文件，供助手进程读取
     private static func writeTemporaryCape(_ cape: [String: Any]) -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("XSpaceApplied.cape")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("MH_Space_ProApplied.cape")
         guard (cape as NSDictionary).write(to: url, atomically: true) else { return nil }
         return url
     }
@@ -418,16 +418,16 @@ final class MousecapeSettingsView: NSView, NSTableViewDataSource, NSTableViewDel
         vncStatic.state = AppSettings.mousecapeVNCStatic ? .on : .off
         vncStatic.toolTip = L("开启后所有光标都只取第一帧，不再播放动画。")
         addSubview(vncStatic)
-        let launchAtLogin = NSButton(checkboxWithTitle: L("开机自启动 XSpace"), target: self, action: #selector(toggleLaunchAtLogin(_:)))
+        let launchAtLogin = NSButton(checkboxWithTitle: L("开机自启动 MH Space Pro"), target: self, action: #selector(toggleLaunchAtLogin(_:)))
         launchAtLogin.frame = NSRect(x: 372, y: 70, width: 166, height: 20)
         launchAtLogin.state = LaunchAtLogin.isEnabled ? .on : .off
-        launchAtLogin.toolTip = L("登录后自动运行 XSpace；配合「启动时自动应用上次主题」即可自动换图标。")
+        launchAtLogin.toolTip = L("登录后自动运行 MH Space Pro；配合「启动时自动应用上次主题」即可自动换图标。")
         addSubview(launchAtLogin)
         addSubview(note(L("双击主题可逐个更换光标状态的 ANI；「INF → .cape」按右键安装.inf 批量转换并映射光标类型。"),
                         frame: NSRect(x: 32, y: 48, width: 496, height: 16)))
         addSubview(note(L("自启动 + 自动应用 = 登录后自动换图标；VNC 勾选后所有光标只取首帧。"),
                         frame: NSRect(x: 32, y: 34, width: 496, height: 16)))
-        addSubview(note(L("核心代码：Alex Zielenski / Mousecape（个人非商业用途）；转换与界面为 XSpace 自研。"),
+        addSubview(note(L("核心代码：Alex Zielenski / Mousecape（个人非商业用途）；转换与界面为 MH Space Pro 自研。"),
                         frame: NSRect(x: 32, y: 20, width: 496, height: 16)))
     }
 
@@ -670,7 +670,7 @@ final class MousecapeSettingsView: NSView, NSTableViewDataSource, NSTableViewDel
         if !LaunchAtLogin.setEnabled(enabled) {
             sender.state = .off
             Dialog.alert(title: L("设置失败"),
-                         message: L("无法写入登录项。请确认 XSpace 已安装到 /Applications，或手动到「系统设置 → 通用 → 登录项与扩展」中添加。"))
+                         message: L("无法写入登录项。请确认 MH Space Pro 已安装到 /Applications，或手动到「系统设置 → 通用 → 登录项与扩展」中添加。"))
         }
     }
 

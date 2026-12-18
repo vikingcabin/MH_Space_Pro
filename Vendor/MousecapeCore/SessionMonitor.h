@@ -1,6 +1,6 @@
 //
 //  SessionMonitor.h
-//  XSpace
+//  MH Space Pro
 //
 //  光标主题的会话级持久化监听。
 //  移植自 alexzielenski/Mousecape（及 sdmj76/Mousecape-swiftUI）的 listen 机制：
@@ -9,8 +9,8 @@
 //  在这些事件发生、WindowServer 会话就绪时重新应用用户选定的主题。
 //
 
-#ifndef XSpace_SessionMonitor_h
-#define XSpace_SessionMonitor_h
+#ifndef MHSPACE_SessionMonitor_h
+#define MHSPACE_SessionMonitor_h
 
 #import <Foundation/Foundation.h>
 

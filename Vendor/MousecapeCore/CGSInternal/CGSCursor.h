@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSCURSOR_H
-#define XSPACE_CGS_GUARD_CGSCURSOR_H
+#ifndef MHSPACE_CGS_GUARD_CGSCURSOR_H
+#define MHSPACE_CGS_GUARD_CGSCURSOR_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs. (C) 2011-2012 Alex Zielenski
@@ -127,4 +127,4 @@ CG_EXTERN int CGSCurrentCursorSeed(void);
 /*! Shows or hides the spinning beachball of death. */
 CG_EXTERN CGError CGSForceWaitCursorActive(CGSConnectionID cid, bool showWaitCursor);
 
-#endif /* XSPACE_CGS_GUARD_CGSCURSOR_H */
+#endif /* MHSPACE_CGS_GUARD_CGSCURSOR_H */

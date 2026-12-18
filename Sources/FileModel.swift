@@ -146,7 +146,7 @@ enum IconCache {
     // NSWorkspace / ImageIO 的图标查找并非线程安全，串行化缓存未命中的创建过程
     private static let iconLock = NSLock()
     private static let iconsChangedObserver: NSObjectProtocol = NotificationCenter.default.addObserver(
-        forName: .xspaceFileIconsChanged, object: nil, queue: .main
+        forName: .mhSpaceProFileIconsChanged, object: nil, queue: .main
     ) { _ in
         IconCache.clearExtensionIcons()
     }
@@ -155,7 +155,7 @@ enum IconCache {
     ]
 
     // 解码放大图是纯 CPU 活，多线程并行让一屏缩略图更快铺满
-    private static let thumbnailQueue = DispatchQueue(label: "xspace.thumbnail",
+    private static let thumbnailQueue = DispatchQueue(label: "mh_space_pro.thumbnail",
                                                       qos: .userInitiated,
                                                       attributes: .concurrent)
     private static let thumbnailWorkers = DispatchSemaphore(value: 3)
