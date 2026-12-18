@@ -33,7 +33,7 @@ enum FileKindResolver {
         if videoExtensions.contains(ext) { return upper + " " + L("视频") }
         if audioExtensions.contains(ext) { return upper + " " + L("音频") }
         if subtitleExtensions.contains(ext) { return upper + " " + L("字幕") }
-        if FileIconCatalog.archiveExtensions.contains(ext) { return upper + " " + L("压缩包") }
+        if FileItem.archiveExtensions.contains(ext) { return upper + " " + L("压缩包") }
         if imageExtensions.contains(ext) { return upper + " " + L("图像") }
         if documentExtensions.contains(ext) {
             switch ext {
@@ -50,6 +50,23 @@ enum FileKindResolver {
 }
 
 struct FileItem: Identifiable, Hashable {
+    /// 勾选“隐藏常用后缀名”时被隐藏的后缀：常见且图标区分度高的类型
+    static let hideableExtensions: Set<String> = [
+        // 图片
+        "jpg", "jpeg", "png", "gif", "heic", "heif", "tiff", "tif", "bmp", "webp", "svg", "ico", "raw", "psd",
+        // 音视频
+        "mp3", "m4a", "aac", "flac", "wav", "aiff", "ogg", "mp4", "mov", "m4v", "avi", "mkv", "wmv", "flv", "webm",
+        // 压缩包
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "dmg", "iso",
+        // 文档
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "txt", "rtf", "md", "csv",
+        // 安装包与脚本
+        "pkg", "mpkg", "command", "app"
+    ]
+    /// 压缩包后缀（用于列表“类型”列的文案）
+    static let archiveExtensions: Set<String> = [
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "tbz", "txz", "zst", "cab", "iso", "dmg", "jar", "war"
+    ]
     let url: URL
     let name: String
     /// 界面显示名称：应用程序包隐藏 .app 扩展名，例如“抖音.app”显示为“抖音”
@@ -79,11 +96,9 @@ struct FileItem: Identifiable, Hashable {
         // .app 虽然在系统里是目录（bundle），但在文件管理器中应作为“应用程序”而非文件夹处理
         let ext = url.pathExtension
         let isAppBundle = ext.lowercased() == "app"
-        // 隐藏常用后缀名：只隐藏已设置图标的类型（内置图标库 / 用户自定义规则 / 系统图标够醒目）。
-        // 没有图标的后缀仍显示，避免同名文件无法区分。
+        // 隐藏常用后缀名：沿用“只隐藏常见类型”的规则，避免所有文件都去掉后缀、同名文件无法区分
         let hidesExtension = isAppBundle
-            || (AppSettings.hideKnownExtensions && !ext.isEmpty
-                && (FileIconResolver.hasRule(for: ext) || FileIconCatalog.hidesExtension(ext)))
+            || (AppSettings.hideKnownExtensions && FileItem.hideableExtensions.contains(ext.lowercased()))
         self.displayName = hidesExtension ? (self.name as NSString).deletingPathExtension : self.name
         self.isDirectory = isDir.boolValue && !isAppBundle
 
@@ -145,11 +160,6 @@ enum IconCache {
     }()
     // NSWorkspace / ImageIO 的图标查找并非线程安全，串行化缓存未命中的创建过程
     private static let iconLock = NSLock()
-    private static let iconsChangedObserver: NSObjectProtocol = NotificationCenter.default.addObserver(
-        forName: .mhSpaceProFileIconsChanged, object: nil, queue: .main
-    ) { _ in
-        IconCache.clearExtensionIcons()
-    }
     private static let imageExtensions: Set<String> = [
         "jpg", "jpeg", "png", "gif", "heic", "heif", "tiff", "tif", "bmp", "webp"
     ]
@@ -290,8 +300,7 @@ enum IconCache {
         }
         let key = ext as NSString
         if let cached = extensionIcons.object(forKey: key) { return cached }
-        let image = FileIconResolver.image(for: ext)
-            ?? UTType(filenameExtension: ext).map { NSWorkspace.shared.icon(for: $0) }
+        let image = UTType(filenameExtension: ext).map { NSWorkspace.shared.icon(for: $0) }
             ?? genericIcon
         extensionIcons.setObject(image, forKey: key)
         return image

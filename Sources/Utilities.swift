@@ -1075,11 +1075,12 @@ final class ScreenshotEditorController: NSObject {
         separators.removeAll()
 
         toolbar.wantsLayer = true
-        toolbar.appearance = NSAppearance(named: .darkAqua)
         toolbar.layer?.cornerRadius = 12
         toolbar.layer?.borderWidth = 1
-        toolbar.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
-        toolbar.layer?.backgroundColor = NSColor(calibratedWhite: 0.12, alpha: 0.95).cgColor
+        toolbar.layer?.borderColor = Theme.cgColor(Theme.editorPanelBorder(),
+                                                   appearance: toolbar.effectiveAppearance)
+        toolbar.layer?.backgroundColor = Theme.cgColor(Theme.editorPanelBackground(),
+                                                       appearance: toolbar.effectiveAppearance)
         toolbar.isHidden = true
 
         for (index, color) in ScreenshotEditorView.palette.enumerated() {
@@ -1127,7 +1128,6 @@ final class ScreenshotEditorController: NSObject {
         fontSizeControl.action = #selector(chooseFontSize(_:))
         fontSizeControl.controlSize = .small
         fontSizeControl.font = NSFont.systemFont(ofSize: 11)
-        fontSizeControl.appearance = NSAppearance(named: .darkAqua)
         fontSizeControl.toolTip = L("文字字号")
         fontSizeControl.isHidden = true
 

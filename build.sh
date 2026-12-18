@@ -11,14 +11,11 @@ swiftc -O -framework SystemConfiguration \
     "$ROOT"/Sources/*.swift -o "$APP/Contents/MacOS/MH Space Pro"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Assets/MH Space Pro.icns" "$APP/Contents/Resources/MH Space Pro.icns"
-cp "$ROOT/Assets/default-wallpaper.jpg" "$APP/Contents/Resources/default-wallpaper.jpg"
 cp "$ROOT/Resources/7zz" "$APP/Contents/Resources/7zz"
 chmod +x "$APP/Contents/Resources/7zz"
 mkdir -p "$APP/Contents/Resources/sevenzip"
 cp "$ROOT"/Assets/sevenzip/*.png "$APP/Contents/Resources/sevenzip/"
 cp "$ROOT"/Assets/sevenzip/*.ico "$APP/Contents/Resources/sevenzip/"
-mkdir -p "$APP/Contents/Resources/FileIcons"
-cp "$ROOT"/Assets/FileIcons/*.png "$APP/Contents/Resources/FileIcons/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # 7-Zip 弹窗的独立 Dock 图标助手：独立进程才能在 Dock 中单独出现一个 7-Zip 图标
@@ -29,7 +26,7 @@ swiftc -O "$HELPER_SRC/main.swift" -o "$HELPER/Contents/MacOS/SevenZipDock"
 # 必须保证助手可执行，否则 NSWorkspace.open 会报“应用程序 SevenZipDock 无法打开”
 chmod +x "$HELPER/Contents/MacOS/SevenZipDock"
 cp "$HELPER_SRC/Info.plist" "$HELPER/Contents/Info.plist"
-cp "$ROOT/Assets/FileIcons/7z.png" "$HELPER/Contents/Resources/SevenZipDock.png"
+cp "$ROOT/Assets/icon-square.png" "$HELPER/Contents/Resources/SevenZipDock.png"
 printf 'APPL????' > "$HELPER/Contents/PkgInfo"
 
 # 分别签名，避免 --deep 把 .cstemp 临时文件封进清单导致 "sealed resource is missing"

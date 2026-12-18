@@ -264,8 +264,6 @@ enum AppSettings {
     private static let contextMenuMigratedSortKey = "qspacelite.contextMenuMigratedSort"
     private static let sevenZipFormatKey = "qspacelite.sevenZipFormat"
     private static let sevenZipLevelKey = "qspacelite.sevenZipLevel"
-    private static let fileIconOverridesKey = "qspacelite.fileIconOverrides"
-    private static let customIconExtensionsKey = "qspacelite.customIconExtensions"
     private static let nasMountsKey = "qspacelite.nasMounts"
 
     static var defaultPaneURLs: [URL] {
@@ -405,8 +403,8 @@ enum AppSettings {
         set { defaults.set(newValue, forKey: hiddenKey) }
     }
 
-    /// 隐藏常用后缀名：对已设置图标的扩展名（内置图标库或用户自定义），
-    /// 文件名里不再显示扩展名；未设置图标的类型仍显示后缀。默认开启。
+    /// 隐藏常用后缀名：对常见类型（图片 / 音视频 / 压缩包 / 文档 / 安装包）隐藏扩展名，
+    /// 其余后缀仍显示，避免同名文件无法区分。默认开启。
     static var hideKnownExtensions: Bool {
         get { defaults.object(forKey: hideKnownExtensionsKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: hideKnownExtensionsKey) }
@@ -640,19 +638,36 @@ enum AppSettings {
         (defaults.string(forKey: screenshotDirectoryKey) ?? "").isEmpty
     }
 
-    // MARK: - 壁纸
+    // MARK: - 界面外观
 
-    /// 内置默认壁纸（打包在 App 的 Resources 里），随软件一起分发
-    static var bundledWallpaperPath: String? {
-        Bundle.main.url(forResource: "default-wallpaper", withExtension: "jpg")?.path
+    private static let followSystemAppearanceKey = "qspacelite.followSystemAppearance"
+    private static let darkAppearanceKey = "qspacelite.darkAppearance"
+
+    /// 是否跟随系统外观：勾选时浅色 / 深色两项不可选
+    static var followSystemAppearance: Bool {
+        get { defaults.object(forKey: followSystemAppearanceKey) as? Bool ?? false }
+        set { defaults.set(newValue, forKey: followSystemAppearanceKey) }
     }
 
-    /// 全局壁纸：用户没选过时使用内置星空图；点「清除」后不再回退到内置图
+    /// 关闭“跟随系统”后用户的选择：true = 深色，false = 浅色。默认深色，保留原有观感
+    static var prefersDarkAppearance: Bool {
+        get { defaults.object(forKey: darkAppearanceKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: darkAppearanceKey) }
+    }
+
+    /// 当前生效的外观
+    static var appAppearance: AppAppearance {
+        if followSystemAppearance { return .system }
+        return prefersDarkAppearance ? .dark : .light
+    }
+
+    // MARK: - 壁纸
+
+    /// 全局壁纸：只使用用户自己选择的图片；没有选过（含首次启动）就是空白，不回退到任何内置图
     static var globalWallpaperPath: String? {
         get {
             if defaults.bool(forKey: globalWallpaperDisabledKey) { return nil }
-            if let path = defaults.string(forKey: globalWallpaperKey) { return path }
-            return bundledWallpaperPath
+            return defaults.string(forKey: globalWallpaperKey)
         }
         set {
             if let newValue {
@@ -794,54 +809,6 @@ enum AppSettings {
         }
         set { defaults.set(min(9, max(0, newValue)), forKey: sevenZipLevelKey) }
     }
-
-    // MARK: - 文件类型图标
-
-    /// 扩展名 → 用户选择的图标文件路径
-    static var fileIconOverrides: [String: String] {
-        get { defaults.dictionary(forKey: fileIconOverridesKey) as? [String: String] ?? [:] }
-        set { defaults.set(newValue, forKey: fileIconOverridesKey) }
-    }
-
-    /// 自定义分类中的扩展名（保持用户添加顺序）
-    static var customIconExtensions: [String] {
-        get { defaults.stringArray(forKey: customIconExtensionsKey) ?? [] }
-        set { defaults.set(newValue, forKey: customIconExtensionsKey) }
-    }
-
-    static func setFileIconOverride(_ ext: String, path: String?) {
-        let key = ext.lowercased()
-        var values = fileIconOverrides
-        if let path {
-            values[key] = path
-        } else {
-            values.removeValue(forKey: key)
-        }
-        fileIconOverrides = values
-        NotificationCenter.default.post(name: .mhSpaceProFileIconsChanged, object: nil)
-    }
-
-    static func addCustomIconExtension(_ ext: String) {
-        let key = ext.lowercased()
-        var values = customIconExtensions
-        if !values.contains(key) { values.append(key) }
-        customIconExtensions = values
-    }
-
-    static func removeCustomIconExtension(_ ext: String) {
-        let key = ext.lowercased()
-        customIconExtensions = customIconExtensions.filter { $0 != key }
-        var overrides = fileIconOverrides
-        overrides.removeValue(forKey: key)
-        fileIconOverrides = overrides
-        NotificationCenter.default.post(name: .mhSpaceProFileIconsChanged, object: nil)
-    }
-
-    static func resetFileIcons() {
-        defaults.removeObject(forKey: fileIconOverridesKey)
-        defaults.removeObject(forKey: customIconExtensionsKey)
-        NotificationCenter.default.post(name: .mhSpaceProFileIconsChanged, object: nil)
-    }
 }
 
 private extension Array {
@@ -860,6 +827,5 @@ extension Notification.Name {
     static let mhSpaceProUndoStackChanged = Notification.Name("mh_space_pro.undoStackChanged")
     static let mhSpaceProUndoSettingsChanged = Notification.Name("mh_space_pro.undoSettingsChanged")
     static let mhSpaceProSelectAllShortcutChanged = Notification.Name("mh_space_pro.selectAllShortcutChanged")
-    static let mhSpaceProFileIconsChanged = Notification.Name("mh_space_pro.fileIconsChanged")
     static let mhSpaceProLanguageChanged = Notification.Name("mh_space_pro.languageChanged")
 }
