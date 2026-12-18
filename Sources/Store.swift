@@ -380,7 +380,7 @@ enum AppSettings {
             if let data = try? JSONEncoder().encode(newValue) {
                 defaults.set(data, forKey: quickAccessKey)
             }
-            NotificationCenter.default.post(name: .xspaceCustomPathsChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProCustomPathsChanged, object: nil)
         }
     }
 
@@ -401,7 +401,7 @@ enum AppSettings {
             if let data = try? JSONEncoder().encode(newValue) {
                 defaults.set(data, forKey: nasMountsKey)
             }
-            NotificationCenter.default.post(name: .xspaceCustomPathsChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProCustomPathsChanged, object: nil)
         }
     }
 
@@ -429,7 +429,7 @@ enum AppSettings {
         }
         set {
             defaults.set(newValue.rawValue, forKey: sidebarCapacityModeKey)
-            NotificationCenter.default.post(name: .xspaceSidebarCapacityModeChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProSidebarCapacityModeChanged, object: nil)
         }
     }
 
@@ -438,7 +438,7 @@ enum AppSettings {
         get { AppLanguage(rawValue: defaults.string(forKey: languageKey) ?? "") ?? .chinese }
         set {
             defaults.set(newValue.rawValue, forKey: languageKey)
-            NotificationCenter.default.post(name: .xspaceLanguageChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProLanguageChanged, object: nil)
         }
     }
 
@@ -565,7 +565,7 @@ enum AppSettings {
             if let data = try? JSONEncoder().encode(newValue) {
                 defaults.set(data, forKey: screenshotShortcutKey)
             }
-            NotificationCenter.default.post(name: .xspaceShortcutChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProShortcutChanged, object: nil)
         }
     }
 
@@ -582,7 +582,7 @@ enum AppSettings {
             if let data = try? JSONEncoder().encode(newValue) {
                 defaults.set(data, forKey: undoShortcutKey)
             }
-            NotificationCenter.default.post(name: .xspaceUndoSettingsChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProUndoSettingsChanged, object: nil)
         }
     }
 
@@ -599,7 +599,7 @@ enum AppSettings {
             if let data = try? JSONEncoder().encode(newValue) {
                 defaults.set(data, forKey: selectAllShortcutKey)
             }
-            NotificationCenter.default.post(name: .xspaceSelectAllShortcutChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProSelectAllShortcutChanged, object: nil)
         }
     }
 
@@ -611,7 +611,7 @@ enum AppSettings {
         }
         set {
             defaults.set(min(20, max(1, newValue)), forKey: undoLimitKey)
-            NotificationCenter.default.post(name: .xspaceUndoSettingsChanged, object: nil)
+            NotificationCenter.default.post(name: .mhSpaceProUndoSettingsChanged, object: nil)
         }
     }
 
@@ -873,7 +873,7 @@ enum AppSettings {
             values.removeValue(forKey: key)
         }
         fileIconOverrides = values
-        NotificationCenter.default.post(name: .xspaceFileIconsChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProFileIconsChanged, object: nil)
     }
 
     static func addCustomIconExtension(_ ext: String) {
@@ -889,13 +889,13 @@ enum AppSettings {
         var overrides = fileIconOverrides
         overrides.removeValue(forKey: key)
         fileIconOverrides = overrides
-        NotificationCenter.default.post(name: .xspaceFileIconsChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProFileIconsChanged, object: nil)
     }
 
     static func resetFileIcons() {
         defaults.removeObject(forKey: fileIconOverridesKey)
         defaults.removeObject(forKey: customIconExtensionsKey)
-        NotificationCenter.default.post(name: .xspaceFileIconsChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProFileIconsChanged, object: nil)
     }
 }
 
@@ -906,15 +906,15 @@ private extension Array {
 }
 
 extension Notification.Name {
-    static let xspaceAppearanceChanged = Notification.Name("xspace.appearanceChanged")
-    static let xspaceCustomPathsChanged = Notification.Name("xspace.customPathsChanged")
-    static let xspaceSidebarCapacityModeChanged = Notification.Name("xspace.sidebarCapacityModeChanged")
-    static let xspaceShortcutChanged = Notification.Name("xspace.shortcutChanged")
-    static let xspaceScreenshotSaved = Notification.Name("xspace.screenshotSaved")
-    static let xspaceLayoutChanged = Notification.Name("xspace.layoutChanged")
-    static let xspaceUndoStackChanged = Notification.Name("xspace.undoStackChanged")
-    static let xspaceUndoSettingsChanged = Notification.Name("xspace.undoSettingsChanged")
-    static let xspaceSelectAllShortcutChanged = Notification.Name("xspace.selectAllShortcutChanged")
-    static let xspaceFileIconsChanged = Notification.Name("xspace.fileIconsChanged")
-    static let xspaceLanguageChanged = Notification.Name("xspace.languageChanged")
+    static let mhSpaceProAppearanceChanged = Notification.Name("mh_space_pro.appearanceChanged")
+    static let mhSpaceProCustomPathsChanged = Notification.Name("mh_space_pro.customPathsChanged")
+    static let mhSpaceProSidebarCapacityModeChanged = Notification.Name("mh_space_pro.sidebarCapacityModeChanged")
+    static let mhSpaceProShortcutChanged = Notification.Name("mh_space_pro.shortcutChanged")
+    static let mhSpaceProScreenshotSaved = Notification.Name("mh_space_pro.screenshotSaved")
+    static let mhSpaceProLayoutChanged = Notification.Name("mh_space_pro.layoutChanged")
+    static let mhSpaceProUndoStackChanged = Notification.Name("mh_space_pro.undoStackChanged")
+    static let mhSpaceProUndoSettingsChanged = Notification.Name("mh_space_pro.undoSettingsChanged")
+    static let mhSpaceProSelectAllShortcutChanged = Notification.Name("mh_space_pro.selectAllShortcutChanged")
+    static let mhSpaceProFileIconsChanged = Notification.Name("mh_space_pro.fileIconsChanged")
+    static let mhSpaceProLanguageChanged = Notification.Name("mh_space_pro.languageChanged")
 }

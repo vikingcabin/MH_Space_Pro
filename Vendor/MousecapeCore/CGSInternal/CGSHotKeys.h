@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSHOTKEYS_H
-#define XSPACE_CGS_GUARD_CGSHOTKEYS_H
+#ifndef MHSPACE_CGS_GUARD_CGSHOTKEYS_H
+#define MHSPACE_CGS_GUARD_CGSHOTKEYS_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -152,4 +152,4 @@ CG_EXTERN CGError CGSRemoveHotKey(CGSConnectionID cid, void *hotkeyData);
 CG_EXTERN CGError CGSSetHotKeyEnabled(CGSConnectionID cid, void *hotkeyData, bool isEnabled);
 CG_EXTERN CGError CGSIsHotKeyEnabled(CGSConnectionID cid, void *hotkeyData, bool *isEnabled);
 
-#endif /* XSPACE_CGS_GUARD_CGSHOTKEYS_H */
+#endif /* MHSPACE_CGS_GUARD_CGSHOTKEYS_H */

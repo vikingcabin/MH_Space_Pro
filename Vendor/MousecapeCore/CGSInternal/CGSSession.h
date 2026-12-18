@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSSESSION_H
-#define XSPACE_CGS_GUARD_CGSSESSION_H
+#ifndef MHSPACE_CGS_GUARD_CGSSESSION_H
+#define MHSPACE_CGS_GUARD_CGSSESSION_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -52,4 +52,4 @@ CG_EXTERN CGError CGSReleaseSession(CGSSessionID session);
 /*! Gets a list of sessions. Each session dictionary is in the format returned by `CGSCopyCurrentSessionDictionary`. */
 CG_EXTERN CFArrayRef CGSCopySessionList(void);
 
-#endif /* XSPACE_CGS_GUARD_CGSSESSION_H */
+#endif /* MHSPACE_CGS_GUARD_CGSSESSION_H */

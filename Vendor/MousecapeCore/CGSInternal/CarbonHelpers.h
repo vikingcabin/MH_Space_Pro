@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CARBONHELPERS_H
-#define XSPACE_CGS_GUARD_CARBONHELPERS_H
+#ifndef MHSPACE_CGS_GUARD_CARBONHELPERS_H
+#define MHSPACE_CGS_GUARD_CARBONHELPERS_H
 #import <AppKit/AppKit.h>
 /*
  * Contains utilities for using Carbon with CGS routines.
@@ -38,4 +38,4 @@ CG_EXTERN CGSWindowID GetNativeWindowFromWindowRef(WindowRef ref) DEPRECATED_IN_
    This call is deprecated in 10.5. Please use the public alternative, `HIWindowFromCGWindowID`. */
 CG_EXTERN WindowRef GetWindowRefFromNativeWindow(CGSWindowID wid) DEPRECATED_IN_MAC_OS_X_VERSION_10_5_AND_LATER;
 
-#endif /* XSPACE_CGS_GUARD_CARBONHELPERS_H */
+#endif /* MHSPACE_CGS_GUARD_CARBONHELPERS_H */

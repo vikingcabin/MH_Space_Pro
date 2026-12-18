@@ -7,9 +7,9 @@ import AppKit
 // 注意：RAR 为专有格式，开源版 7-Zip 只能解压，无法创建 RAR 压缩包。
 
 enum SevenZip {
-    /// 压缩包浏览窗口拖出的条目带这个标记，XSpace 主窗口据此强制“复制”而非“移动”，
+    /// 压缩包浏览窗口拖出的条目带这个标记，MH Space Pro 主窗口据此强制“复制”而非“移动”，
     /// 避免把浏览用的临时文件搬走后无法继续拖放。
-    static let archiveDragMarker = NSPasteboard.PasteboardType("com.xspace.archivebrowser.drag")
+    static let archiveDragMarker = NSPasteboard.PasteboardType("com.mh_space_pro.archivebrowser.drag")
 
     static let supportedExtensions: Set<String> = [
         "7z", "zip", "zipx", "rar", "tar", "gz", "tgz", "bz2", "tbz2",
@@ -201,7 +201,7 @@ enum SevenZip {
     /// 解压整个压缩包到临时目录（用于浏览窗口）
     static func extractToTemporary(_ archive: URL, password: String = "") -> URL? {
         let temp = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("XSpace-7z-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MH_Space_Pro-7z-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         let result = extract(archive, to: temp, password: password)
         if result.ok { return temp }
@@ -212,7 +212,7 @@ enum SevenZip {
     /// 仅解压指定条目到临时目录，返回解压出的真实路径（供双击打开 / 拖放使用）
     static func extractItem(_ archive: URL, path: String, password: String = "") -> URL? {
         let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("XSpace-7z-view", isDirectory: true)
+            .appendingPathComponent("MH_Space_Pro-7z-view", isDirectory: true)
         try? FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         let session = tempRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: session, withIntermediateDirectories: true)

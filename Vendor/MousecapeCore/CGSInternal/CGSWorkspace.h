@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSWORKSPACE_H
-#define XSPACE_CGS_GUARD_CGSWORKSPACE_H
+#ifndef MHSPACE_CGS_GUARD_CGSWORKSPACE_H
+#define MHSPACE_CGS_GUARD_CGSWORKSPACE_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -51,4 +51,4 @@ CG_EXTERN CGError CGSGetWorkspaceWindowCount(CGSConnectionID cid, int workspaceN
 CG_EXTERN CGError CGSGetWorkspaceWindowList(CGSConnectionID cid, int workspaceNumber, int count, CGSWindowID *list, int *outCount);
 
 
-#endif /* XSPACE_CGS_GUARD_CGSWORKSPACE_H */
+#endif /* MHSPACE_CGS_GUARD_CGSWORKSPACE_H */

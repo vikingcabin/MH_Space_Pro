@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSCONNECTION_H
-#define XSPACE_CGS_GUARD_CGSCONNECTION_H
+#ifndef MHSPACE_CGS_GUARD_CGSCONNECTION_H
+#define MHSPACE_CGS_GUARD_CGSCONNECTION_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -87,4 +87,4 @@ CG_EXTERN CGError CGSSetUniversalOwner(CGSConnectionID cid);
 /*! Sets a connection to be a universal owner. This call requires `cid` be a universal connection. */
 CG_EXTERN CGError CGSSetOtherUniversalConnection(CGSConnectionID cid, CGSConnectionID otherConnection);
 
-#endif /* XSPACE_CGS_GUARD_CGSCONNECTION_H */
+#endif /* MHSPACE_CGS_GUARD_CGSCONNECTION_H */

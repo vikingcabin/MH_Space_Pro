@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSDISPLAYS_H
-#define XSPACE_CGS_GUARD_CGSDISPLAYS_H
+#ifndef MHSPACE_CGS_GUARD_CGSDISPLAYS_H
+#define MHSPACE_CGS_GUARD_CGSDISPLAYS_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -64,4 +64,4 @@ CG_EXTERN CGError CGSGetDisplayBounds(CGDirectDisplayID display, CGRect *outRect
 /*! Gets the number of bytes per row. */
 CG_EXTERN CGError CGSGetDisplayRowBytes(CGDirectDisplayID display, int *outRowBytes);
 
-#endif /* XSPACE_CGS_GUARD_CGSDISPLAYS_H */
+#endif /* MHSPACE_CGS_GUARD_CGSDISPLAYS_H */

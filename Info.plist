@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
-	<string>XSpace</string>
+	<string>MH Space Pro</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -50,11 +50,11 @@
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
-	<string>XSpace</string>
+	<string>MH Space Pro</string>
 	<key>CFBundleIconFile</key>
-	<string>XSpace.icns</string>
+	<string>MH Space Pro.icns</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.workbuddy.xspace</string>
+	<string>com.workbuddy.mh_space_pro</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -63,7 +63,7 @@
 		<string>en</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>XSpace</string>
+	<string>MH Space Pro</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

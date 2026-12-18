@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSACCESSIBILITY_H
-#define XSPACE_CGS_GUARD_CGSACCESSIBILITY_H
+#ifndef MHSPACE_CGS_GUARD_CGSACCESSIBILITY_H
+#define MHSPACE_CGS_GUARD_CGSACCESSIBILITY_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -46,4 +46,4 @@ CG_EXTERN void CGDisplayForceToGray(bool forceToGray);
 /*! Sets the display's contrast. There doesn't seem to be a get version of this function. */
 CG_EXTERN CGError CGSSetDisplayContrast(float contrast);
 
-#endif /* XSPACE_CGS_GUARD_CGSACCESSIBILITY_H */
+#endif /* MHSPACE_CGS_GUARD_CGSACCESSIBILITY_H */

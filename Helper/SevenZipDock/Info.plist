@@ -9,7 +9,7 @@
     <key>CFBundleIconFile</key>
     <string>SevenZipDock.png</string>
     <key>CFBundleIdentifier</key>
-    <string>com.workbuddy.xspace.sevenzipdock</string>
+    <string>com.workbuddy.mh_space_pro.sevenzipdock</string>
     <key>CFBundleName</key>
     <string>7-Zip</string>
     <key>CFBundleDisplayName</key>

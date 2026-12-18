@@ -1,5 +1,5 @@
-#ifndef XSPACE_CGS_GUARD_CGSNOTIFICATIONS_H
-#define XSPACE_CGS_GUARD_CGSNOTIFICATIONS_H
+#ifndef MHSPACE_CGS_GUARD_CGSNOTIFICATIONS_H
+#define MHSPACE_CGS_GUARD_CGSNOTIFICATIONS_H
 #import <AppKit/AppKit.h>
 /*
  * Copyright (C) 2007-2008 Alacatia Labs
@@ -95,4 +95,4 @@ CG_EXTERN CGError CGSRegisterNotifyProc(CGSNotifyProcPtr proc, CGSNotificationTy
 //! Unregisters a function that was registered to receive notifications.
 CG_EXTERN CGError CGSRemoveNotifyProc(CGSNotifyProcPtr proc, CGSNotificationType type, void *userData);
 
-#endif /* XSPACE_CGS_GUARD_CGSNOTIFICATIONS_H */
+#endif /* MHSPACE_CGS_GUARD_CGSNOTIFICATIONS_H */

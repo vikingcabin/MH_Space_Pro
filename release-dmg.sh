@@ -1,5 +1,5 @@
 #!/bin/bash
-# 用当前 build/XSpace.app 发布 GitHub Release：打包 DMG -> 创建/覆盖 Release -> 上传附件 -> 写说明。
+# 用当前 build/MH Space Pro.app 发布 GitHub Release：打包 DMG -> 创建/覆盖 Release -> 上传附件 -> 写说明。
 # 若 Release 已存在则覆盖资产并更新说明；不存在则新建。可重复执行。
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -7,14 +7,14 @@ cd "$(dirname "$0")"
 # 可传入版本号覆盖默认值：./release-dmg.sh 1.5.6
 VERSION="${1:-1.5.7}"
 TAG="v${VERSION}"
-REPO="xbiceberg/XSpace"
-APP="build/XSpace.app"
-DMG="dist/XSpace-${VERSION}-macos-arm64.dmg"
+REPO="vikingcabin/MHSpace"
+APP="build/MH Space Pro.app"
+DMG="dist/MH_Space_Pro-${VERSION}-macos-arm64.dmg"
 STAGE="$(mktemp -d)/stage"
 API="https://api.github.com/repos/${REPO}"
-REL_JSON="/tmp/xspace-release.json"
-UP_JSON="/tmp/xspace-upload.json"
-BODY_JSON="/tmp/xspace-body.json"
+REL_JSON="/tmp/mh_space_pro-release.json"
+UP_JSON="/tmp/mh_space_pro-upload.json"
+BODY_JSON="/tmp/mh_space_pro-body.json"
 
 [ -d "$APP" ] || { echo "缺少 $APP，请先执行 ./build.sh"; exit 1; }
 BUILT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
@@ -67,7 +67,7 @@ fi
 ln -sfn /Applications "$STAGE/Applications"
 rm -f "$DMG"
 # diskutil 在部分环境下会以 13 退出但镜像已生成，因此以文件是否出现为准
-diskutil image create from "$STAGE" --format UDZO --volumeName "XSpace $VERSION" "$DMG" >/dev/null 2>&1
+diskutil image create from "$STAGE" --format UDZO --volumeName "MH Space Pro $VERSION" "$DMG" >/dev/null 2>&1
 [ -f "$DMG" ] || { echo "DMG 创建失败"; exit 1; }
 if ! hdiutil verify "$DMG" >/dev/null 2>&1; then
   echo "DMG 校验失败，已中止（不要上传损坏的镜像）"; exit 1
@@ -87,7 +87,7 @@ fi
 
 # 代理可能缓存 /releases/tags/<tag> 的响应并返回别的 tag，导致资产传错 Release。
 # 改为拉列表后按 tag_name 精确匹配，并二次校验。
-REL_LIST="/tmp/xspace-release-list.json"
+REL_LIST="/tmp/mh_space_pro-release-list.json"
 "${CURL[@]}" "${API}/releases?per_page=100&t=$(date +%s)" -o "$REL_LIST"
 python3 - "$REL_LIST" "$TAG" > "$REL_JSON" <<'PY'
 import json, sys
@@ -104,12 +104,12 @@ if python3 -c "import json,sys; d=json.load(open('$REL_JSON')); sys.exit(0 if d.
   done
 else
   echo "    Release ${TAG} 不存在，新建"
-  VERSION="$VERSION" python3 - "$BODY_JSON" > /tmp/xspace-new-release.json <<'PY'
+  VERSION="$VERSION" python3 - "$BODY_JSON" > /tmp/mh_space_pro-new-release.json <<'PY'
 import json, sys, os
 body = json.load(open(sys.argv[1]))["body"]
-print(json.dumps({"tag_name": "v" + os.environ["VERSION"], "name": "XSpace " + os.environ["VERSION"], "body": body, "draft": False, "prerelease": False}))
+print(json.dumps({"tag_name": "v" + os.environ["VERSION"], "name": "MH Space Pro " + os.environ["VERSION"], "body": body, "draft": False, "prerelease": False}))
 PY
-  "${CURL[@]}" -X POST -H "Content-Type: application/json" --data-binary @/tmp/xspace-new-release.json \
+  "${CURL[@]}" -X POST -H "Content-Type: application/json" --data-binary @/tmp/mh_space_pro-new-release.json \
     "${API}/releases" -o "$REL_JSON" || { echo "创建 Release 失败"; cat "$REL_JSON"; exit 1; }
   RID=$(python3 -c "import json;print(json.load(open('$REL_JSON'))['id'])") || { echo "解析 Release id 失败"; cat "$REL_JSON"; exit 1; }
   echo "    新建 Release ${TAG} (id ${RID})"

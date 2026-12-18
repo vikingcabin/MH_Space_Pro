@@ -16,7 +16,7 @@ final class FileUndoStack {
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(undoSettingsDidChange),
-            name: .xspaceUndoSettingsChanged,
+            name: .mhSpaceProUndoSettingsChanged,
             object: nil
         )
     }
@@ -30,7 +30,7 @@ final class FileUndoStack {
         let trimmed = entries.count > limit
         if trimmed { entries = Array(entries.suffix(limit)) }
         lock.unlock()
-        if trimmed { NotificationCenter.default.post(name: .xspaceUndoStackChanged, object: nil) }
+        if trimmed { NotificationCenter.default.post(name: .mhSpaceProUndoStackChanged, object: nil) }
     }
 
     func record(_ title: String, undo: @escaping () -> Void) {
@@ -39,7 +39,7 @@ final class FileUndoStack {
         let limit = AppSettings.undoLimit
         if entries.count > limit { entries = Array(entries.suffix(limit)) }
         lock.unlock()
-        NotificationCenter.default.post(name: .xspaceUndoStackChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProUndoStackChanged, object: nil)
     }
 
     var canUndo: Bool {
@@ -63,7 +63,7 @@ final class FileUndoStack {
         }
         lock.unlock()
         entry.undo()
-        NotificationCenter.default.post(name: .xspaceUndoStackChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProUndoStackChanged, object: nil)
         return entry.title
     }
 
@@ -72,7 +72,7 @@ final class FileUndoStack {
         let had = !entries.isEmpty
         entries.removeAll()
         lock.unlock()
-        if had { NotificationCenter.default.post(name: .xspaceUndoStackChanged, object: nil) }
+        if had { NotificationCenter.default.post(name: .mhSpaceProUndoStackChanged, object: nil) }
     }
 }
 

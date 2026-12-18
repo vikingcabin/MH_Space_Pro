@@ -5,6 +5,10 @@ import AppKit
 /// 不依赖任何第三方或 Mousecape-swiftUI 的代码。
 enum WindowsCursorConverter {
 
+    /// 旧版写入 .cape 的自定义键名（改名前的 XSpace），只用于读取已转换过的主题
+    private static let legacySourcesKey = "XSpaceCursorSources"
+    private static let legacyRolesKey = "XSpaceCursorRoles"
+
     struct ConversionResult {
         let url: URL
         let themeName: String
@@ -295,8 +299,8 @@ enum WindowsCursorConverter {
             "HiDPI": true,
             "Cloud": false,
             "Cursors": cursors,
-            "XSpaceCursorSources": sources,
-            "XSpaceCursorRoles": roles
+            "MH_Space_ProCursorSources": sources,
+            "MH_Space_ProCursorRoles": roles
         ]
 
         let directory = URL(fileURLWithPath: MousecapeBridge.capesDirectory(), isDirectory: true)
@@ -321,7 +325,7 @@ enum WindowsCursorConverter {
     static func cursorSlots(in theme: URL) -> [CursorSlot] {
         guard let dict = NSDictionary(contentsOf: theme),
               let cursors = dict["Cursors"] as? [String: [String: Any]] else { return [] }
-        let sources = dict["XSpaceCursorSources"] as? [String: String] ?? [:]
+        let sources = (dict["MH_Space_ProCursorSources"] ?? dict[legacySourcesKey]) as? [String: String] ?? [:]
         // 用补齐后的集合判断“这一状态是否存在”：主题里缺 候选 等状态时，
         // 应用阶段会用同族光标兜底，编辑器里也应看到同一个状态，避免列表与实际效果不一致。
         let effective = completedCursors(cursors as [String: Any])
@@ -355,8 +359,8 @@ enum WindowsCursorConverter {
               var cursors = dict["Cursors"] as? [String: [String: Any]] else {
             throw ConverterError.unsupportedFile
         }
-        var sources = dict["XSpaceCursorSources"] as? [String: String] ?? [:]
-        var roles = dict["XSpaceCursorRoles"] as? [String: String] ?? [:]
+        var sources = (dict["MH_Space_ProCursorSources"] ?? dict[legacySourcesKey]) as? [String: String] ?? [:]
+        var roles = (dict["MH_Space_ProCursorRoles"] ?? dict[legacyRolesKey]) as? [String: String] ?? [:]
         var frames = 0
 
         for (identifier, file) in replacements {
@@ -373,8 +377,8 @@ enum WindowsCursorConverter {
 
         let mutable = dict.mutableCopy() as! NSMutableDictionary
         mutable["Cursors"] = cursors
-        mutable["XSpaceCursorSources"] = sources
-        mutable["XSpaceCursorRoles"] = roles
+        mutable["MH_Space_ProCursorSources"] = sources
+        mutable["MH_Space_ProCursorRoles"] = roles
         guard mutable.write(to: theme, atomically: true) else { throw ConverterError.writeFailed }
 
         return ConversionResult(

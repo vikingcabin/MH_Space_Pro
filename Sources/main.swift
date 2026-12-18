@@ -783,6 +783,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 改名换包标识后的一次性数据搬运：设置、App 支持目录、NAS 钥匙串、旧登录项
+        LegacyMigration.runIfNeeded()
         // 全局深色外观，参考 QSpace Pro 的深色主题（菜单/弹窗/列表统一适配）
         NSApp.appearance = NSAppearance(named: .darkAqua)
         // 触发一次右键菜单迁移，确保新版本新增的菜单项对老用户可见
@@ -806,7 +808,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // NAS：启动后每 5 秒静默重连已配置的挂载点（成功失败都不提示）
         NASManager.shared.startKeepAlive()
 
-        // 系统关机/重启/注销时放行真正退出，避免「XSpace 阻止了关机」。
+        // 系统关机/重启/注销时放行真正退出，避免「MH Space Pro 阻止了关机」。
         // willPowerOffNotification 覆盖关机与重启；注销走 currentEvent 判断（见下）。
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
@@ -815,17 +817,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             object: nil
         )
 
-        // 自动化/排查用：设置 XSPACE_OPEN_PREFS=1 可直接打开偏好设置，
-        // 并用 XSPACE_PREFS_TAB=appearance|wallpaper|layout|general|contextMenu 定位到指定标签页。
-        if ProcessInfo.processInfo.environment["XSPACE_OPEN_PREFS"] != nil {
+        // 自动化/排查用：设置 MHSPACE_OPEN_PREFS=1 可直接打开偏好设置，
+        // 并用 MHSPACE_PREFS_TAB=appearance|wallpaper|layout|general|contextMenu 定位到指定标签页。
+        if ProcessInfo.processInfo.environment["MHSPACE_OPEN_PREFS"] != nil {
             showPreferences()
         }
-        // 自动化/排查用：XSPACE_OPEN_BULK_RENAME=1 启动即打开批量重命名窗口
-        if ProcessInfo.processInfo.environment["XSPACE_OPEN_BULK_RENAME"] != nil {
+        // 自动化/排查用：MHSPACE_OPEN_BULK_RENAME=1 启动即打开批量重命名窗口
+        if ProcessInfo.processInfo.environment["MHSPACE_OPEN_BULK_RENAME"] != nil {
             currentController().openBulkRename()
         }
-        // 自动化/排查用：XSPACE_START_SCREENSHOT=1 启动即进入截图选区，便于验证整屏定格
-        if ProcessInfo.processInfo.environment["XSPACE_START_SCREENSHOT"] != nil {
+        // 自动化/排查用：MHSPACE_START_SCREENSHOT=1 启动即进入截图选区，便于验证整屏定格
+        if ProcessInfo.processInfo.environment["MHSPACE_START_SCREENSHOT"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 _ = ScreenshotEditorController.shared.start()
             }
@@ -957,19 +959,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screenshotShortcutDidChange),
-            name: .xspaceShortcutChanged,
+            name: .mhSpaceProShortcutChanged,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(undoSettingsDidChange),
-            name: .xspaceUndoSettingsChanged,
+            name: .mhSpaceProUndoSettingsChanged,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(selectAllShortcutDidChange),
-            name: .xspaceSelectAllShortcutChanged,
+            name: .mhSpaceProSelectAllShortcutChanged,
             object: nil
         )
 
@@ -1178,20 +1180,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            let image = NSImage(systemSymbolName: "folder.badge.gearshape", accessibilityDescription: "XSpace")
-                ?? NSImage(systemSymbolName: "folder", accessibilityDescription: "XSpace")
+            let image = NSImage(systemSymbolName: "folder.badge.gearshape", accessibilityDescription: "MH Space Pro")
+                ?? NSImage(systemSymbolName: "folder", accessibilityDescription: "MH Space Pro")
             button.image = image
             button.image?.isTemplate = true
-            button.toolTip = "XSpace"
+            button.toolTip = "MH Space Pro"
         }
         let menu = NSMenu()
-        menu.addItem(withTitle: L("显示 XSpace"), action: #selector(showMainWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("显示 MH Space Pro"), action: #selector(showMainWindow), keyEquivalent: "").target = self
         menu.addItem(withTitle: L("隐藏到后台"), action: #selector(hideToBackground), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: L("截图"), action: #selector(takeScreenshot), keyEquivalent: "").target = self
         menu.addItem(withTitle: L("偏好设置…"), action: #selector(showPreferences), keyEquivalent: ",").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("彻底退出 XSpace"), action: #selector(reallyQuit), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("彻底退出 MH Space Pro"), action: #selector(reallyQuit), keyEquivalent: "").target = self
         item.menu = menu
         statusItem = item
     }
@@ -1226,7 +1228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     /// ⌘Q / Dock 退出 / 点红叉都改为隐藏到后台，保证全局截图热键常驻；
-    /// 但系统关机/重启/注销必须放行，否则会出现「XSpace 阻止了关机」并卡住关机流程。
+    /// 但系统关机/重启/注销必须放行，否则会出现「MH Space Pro 阻止了关机」并卡住关机流程。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // 收到 willPowerOffNotification（关机/重启）或用户点了“彻底退出”：立即退出
         if allowTermination || isSystemShuttingDown { return .terminateNow }
@@ -1264,7 +1266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// 主窗口红叉关闭时改为隐藏，保留状态并继续常驻后台；
     /// 「新窗口打开」的独立窗口则真正关闭并释放，不影响主程序。
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if sender.identifier?.rawValue == "XSpaceStandalone" {
+        if sender.identifier?.rawValue == "MH_Space_ProStandalone" {
             return true
         }
         sender.orderOut(nil)
@@ -1273,7 +1275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow,
-              window.identifier?.rawValue == "XSpaceStandalone" else { return }
+              window.identifier?.rawValue == "MH_Space_ProStandalone" else { return }
         NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: window)
         controllers.removeValue(forKey: window)
     }
@@ -1295,7 +1297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             backing: .buffered,
             defer: false
         )
-        window.title = "XSpace"
+        window.title = "MH Space Pro"
         window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = false
         window.isRestorable = false
@@ -1306,7 +1308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.center()
 
         if isStandalone {
-            window.identifier = NSUserInterfaceItemIdentifier("XSpaceStandalone")
+            window.identifier = NSUserInterfaceItemIdentifier("MH_Space_ProStandalone")
             // 相对主窗口错开一点，避免完全重叠
             if let mainWindow {
                 let base = mainWindow.frame
@@ -1360,15 +1362,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func appMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: L("关于 XSpace"), action: #selector(showAbout), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("关于 MH Space Pro"), action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: L("偏好设置…"), action: #selector(showPreferences), keyEquivalent: ",").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("隐藏 XSpace"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
+        menu.addItem(withTitle: L("隐藏 MH Space Pro"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
         menu.addItem(withTitle: L("隐藏其他"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h").target = NSApp
         menu.addItem(.separator())
         menu.addItem(withTitle: L("关闭到后台（截图仍可用）"), action: #selector(hideToBackground), keyEquivalent: "").target = self
-        menu.addItem(withTitle: L("彻底退出 XSpace"), action: #selector(reallyQuit), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("彻底退出 MH Space Pro"), action: #selector(reallyQuit), keyEquivalent: "").target = self
         return menu
     }
 
@@ -1480,7 +1482,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func helpMenu() -> NSMenu {
         let menu = NSMenu(title: L("帮助"))
         add(L("使用说明"), #selector(showHelp), "", to: menu)
-        add(L("关于 XSpace"), #selector(showAbout), "", to: menu)
+        add(L("关于 MH Space Pro"), #selector(showAbout), "", to: menu)
         return menu
     }
 
@@ -1604,7 +1606,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func showAbout() {
         Dialog.alert(
-            title: "XSpace",
+            title: "MH Space Pro",
             message: """
             一个 Mac 上轻量级别的多窗口文件管理器。
             集成了截图、7-ZIP 与光标主题功能。
@@ -1658,7 +1660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
         preferencesTabs = tabs
         preferencesWindow = window
-        if let tabID = ProcessInfo.processInfo.environment["XSPACE_PREFS_TAB"],
+        if let tabID = ProcessInfo.processInfo.environment["MHSPACE_PREFS_TAB"],
            let target = tabs.tabViewItems.first(where: { ($0.identifier as? String) == tabID }) {
             tabs.selectTabViewItem(target)
         }
@@ -1752,7 +1754,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let assocTitle = makeLabel(L("文件关联"), frame: NSRect(x: 34, y: 202, width: 76, height: 20), alignment: .right)
         assocTitle.font = titleFont
         view.addSubview(assocTitle)
-        let assocDesc = makeLabel(L("将 XSpace 设为常见压缩格式的默认打开方式，双击即可浏览。"),
+        let assocDesc = makeLabel(L("将 MH Space Pro 设为常见压缩格式的默认打开方式，双击即可浏览。"),
                                   frame: NSRect(x: 118, y: 202, width: 400, height: 20))
         assocDesc.font = NSFont.systemFont(ofSize: 11)
         assocDesc.textColor = .secondaryLabelColor
@@ -1796,8 +1798,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let alert = NSAlert()
         alert.messageText = success > 0 ? L("已设置默认应用") : L("设置失败")
         alert.informativeText = success > 0
-            ? L("已将 XSpace 设为 \(success) 种压缩格式的默认打开方式。")
-            : L("系统拒绝了设置请求，你也可以在访达中右键压缩包 →「打开方式」手动选择 XSpace。")
+            ? L("已将 MH Space Pro 设为 \(success) 种压缩格式的默认打开方式。")
+            : L("系统拒绝了设置请求，你也可以在访达中右键压缩包 →「打开方式」手动选择 MH Space Pro。")
         alert.alertStyle = success > 0 ? .informational : .warning
         alert.runModal()
     }
@@ -2004,7 +2006,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         AppSettings.language = sender.indexOfSelectedItem == 1 ? .english : .chinese
         let alert = NSAlert()
         alert.messageText = L("语言已切换")
-        alert.informativeText = L("重新启动 XSpace 后，界面语言才会完全生效。")
+        alert.informativeText = L("重新启动 MH Space Pro 后，界面语言才会完全生效。")
         alert.addButton(withTitle: L("立即重启"))
         alert.addButton(withTitle: L("稍后"))
         if alert.runModal() == .alertFirstButtonReturn {
@@ -2022,7 +2024,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         for radio in layoutRadios {
             radio.state = (radio === sender) ? .on : .off
         }
-        NotificationCenter.default.post(name: .xspaceLayoutChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProLayoutChanged, object: nil)
         rebuildPaneDependentTabs()
     }
 
@@ -2085,7 +2087,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         languagePopup.target = self
         languagePopup.action = #selector(languageChanged(_:))
         view.addSubview(languagePopup)
-        let languageHint = makeLabel(L("切换语言后需要重新启动 XSpace 才会完全生效"),
+        let languageHint = makeLabel(L("切换语言后需要重新启动 MH Space Pro 才会完全生效"),
                                      frame: NSRect(x: controlX, y: languageRowY - 18, width: rightEdge - controlX, height: 15))
         languageHint.font = NSFont.systemFont(ofSize: 11)
         languageHint.textColor = .tertiaryLabelColor
@@ -2154,7 +2156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         reset.bezelStyle = .rounded
         view.addSubview(reset)
 
-        let version = makeLabel("XSpace \(Self.appVersion)", frame: NSRect(x: 340, y: 31, width: rightEdge - 340, height: 16),
+        let version = makeLabel("MH Space Pro \(Self.appVersion)", frame: NSRect(x: 340, y: 31, width: rightEdge - 340, height: 16),
                                 alignment: .right)
         version.font = NSFont.systemFont(ofSize: 10)
         version.textColor = .tertiaryLabelColor
@@ -2462,7 +2464,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private func notifyAppearanceChanged() {
-        NotificationCenter.default.post(name: .xspaceAppearanceChanged, object: nil)
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
     }
 
     /// 壁纸在设置里的显示名：内置图给出中文名，其它显示文件名

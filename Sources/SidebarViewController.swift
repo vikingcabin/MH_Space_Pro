@@ -193,7 +193,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private let scrollView = NSScrollView()
     /// 侧边栏背景上的壁纸切片：与整窗壁纸同一坐标系，被侧栏边界裁切
     private let bleedView = NSImageView()
-    private let titleLabel = NSTextField(labelWithString: "XSpace")
+    private let titleLabel = NSTextField(labelWithString: "MH Space Pro")
     private var entries: [Entry] = []
 
     override func loadView() {
@@ -290,9 +290,9 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         workspaceCenter.addObserver(self, selector: #selector(volumesChanged),
                                     name: NSWorkspace.didUnmountNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(customPathsChanged),
-                                               name: .xspaceCustomPathsChanged, object: nil)
+                                               name: .mhSpaceProCustomPathsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(capacityModeChanged),
-                                               name: .xspaceSidebarCapacityModeChanged, object: nil)
+                                               name: .mhSpaceProSidebarCapacityModeChanged, object: nil)
         rebuild()
     }
 
@@ -339,7 +339,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         // NAS 挂载点在本 App 的 NASMounts 目录下，由下方 NAS 分支专门处理。
         // 通用卷列表必须排除它，否则残留挂载（配置已删除但卸载失败）会以磁盘身份出现。
         let nasMountRoot = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("XSpace/NASMounts", isDirectory: true).standardizedFileURL.path
+            .appendingPathComponent("MH_Space_Pro/NASMounts", isDirectory: true).standardizedFileURL.path
         for volume in fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? [] {
             if volume.standardizedFileURL.path.hasPrefix(nasMountRoot + "/") { continue }
             let name = volume.lastPathComponent.isEmpty ? L("磁盘") : volume.lastPathComponent
