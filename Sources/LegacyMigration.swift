@@ -11,7 +11,7 @@ enum LegacyMigration {
     private static let legacyBundleID = "legacy.bundle.id.early"
     private static let legacySupportFolder = "XSpace"
     private static let legacyLaunchAgentLabel = "legacy.bundle.id.early.startup"
-    private static let markerKey = "mh_space_pro.migratedFromXSpace"
+    private static let markerKey = "mh_space_pro.migratedFromLegacy"
 
     static func runIfNeeded() {
         let defaults = UserDefaults.standard
