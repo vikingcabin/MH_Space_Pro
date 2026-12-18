@@ -11,7 +11,13 @@
 
 ---
 
-## [1.2.2] — 2025-12-18
+## [1.2.2] — 2026-12-18
+
+### 变更
+
+- **仓库解除 fork 关系，成为独立项目**：`vikingcabin/MH_Space_Pro` 已在 GitHub 设置里执行「Leave fork network」，不再显示「forked from xbiceberg/XSpace」，不再能同步上游、也不再向上游提交 Pull Request。此行不可逆（无法重新加入 fork network）。解绑后核对：`fork: false`、Release `v1.2.2` 与 DMG 资产、标签、仓库简介与 Topics 均保留。
+- README 顶部摘要信息更正：版本号 1.0 → 1.2.2，「macOS 12.0 及以上」→「macOS 26.0 及以上、仅 Apple Silicon」（与二进制 `minos 26.0`、`Info.plist` 的 `LSMinimumSystemVersion` 保持一致）。
+- 本文件各版本日期年份笔误更正（2025 → 2026）。
 
 ### 修复
 
@@ -23,14 +29,14 @@
 - 首个 DMG 发行版发布到 GitHub Releases（`v1.2.2`，资产 `MH_Space_Pro-1.2.2-macos-arm64.dmg`），`release-dmg.sh` 的说明模板改为通用内容并固定标注「仅 Apple Silicon / 最低 macOS 26.0」，打包时同时在 `dist/` 与 `build/` 各留一份 DMG。
 排查结果：包内 `Assets/MH Space Pro.icns` 有效（1024×1024，`CFBundleIconFile` 指向正确），用 `lsregister -f` 重新注册后 `NSWorkspace.icon(forFile:)` 能取到紫色 MH 图标 —— 属于反复重建同一路径后 LaunchServices / Finder 的图标缓存未刷新。`build.sh` 现在收尾会 `touch` 包体并执行 `lsregister -f`，此后重建不再出现该现象。
 
-## [1.2.1] — 2025-12-18
+## [1.2.1] — 2026-12-18
 
 ### 修复
 
 - **浅色模式下每个窗格顶部的路径栏（面包屑条）仍是灰黑色**（用户截图：三窗格布局下三条路径栏都是深灰，白字）。根因与 1.2 同类，但位置在 `PaneViewController.setActive(_:)`：那里用 `NSColor.controlBackgroundColor.withAlphaComponent(0.70/0.45).cgColor` 直接给 layer 上色，启动时（深色）就把语义色烘焙成固定 RGB，之后切浅色只会换 `alpha`，底色仍停在深灰。现在窗格路径栏的底色与边框、窗格工具条边框、工具条按钮高亮全部改走 `applyLayerBackground / applyLayerBorder(_:alpha:)`，在目标外观内解析后再叠透明度。
 - 偏好设置里快捷键／修饰键录制框的边框也改用同一套取色方式（原先前一次「就绪」状态会把分隔线色烘焙成固定值）。
 
-## [1.2] — 2025-12-18
+## [1.2] — 2026-12-18
 
 ### 修复
 
@@ -48,7 +54,7 @@
 
 ---
 
-## [1.1] — 2025-12-18
+## [1.1] — 2026-12-18
 
 ### 修复
 
@@ -60,7 +66,7 @@
 
 ---
 
-## [1.0] — 2025-12-18
+## [1.0] — 2026-12-18
 
 首个正式版本，同时是改名＋大幅精简后的重新起算版本。
 
