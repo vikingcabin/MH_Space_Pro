@@ -15,7 +15,7 @@
 
 ### 变更
 
-- **仓库解除 fork 关系，成为独立项目**：`vikingcabin/MH_Space_Pro` 已在 GitHub 设置里执行「Leave fork network」，不再显示「forked from xbiceberg/XSpace」，不再能同步上游、也不再向上游提交 Pull Request。此行不可逆（无法重新加入 fork network）。解绑后核对：`fork: false`、Release `v1.2.2` 与 DMG 资产、标签、仓库简介与 Topics 均保留。
+- **仓库解除 fork 关系，成为独立项目**：`vikingcabin/MH_Space_Pro` 已在 GitHub 设置里执行「Leave fork network」，页面不再显示「forked from」标记，不再能同步上游、也不再向上游提交 Pull Request。此行不可逆（无法重新加入 fork network）。解绑后核对：`fork: false`、Release `v1.2.2` 与 DMG 资产、标签、仓库简介与 Topics 均保留。
 - README 顶部摘要信息更正：版本号 1.0 → 1.2.2，「macOS 12.0 及以上」→「macOS 26.0 及以上、仅 Apple Silicon」（与二进制 `minos 26.0`、`Info.plist` 的 `LSMinimumSystemVersion` 保持一致）。
 - 本文件各版本日期年份笔误更正（2025 → 2026）。
 
