@@ -20,6 +20,7 @@
   - 真正的坑在于 **`NSColor.controlBackgroundColor.withAlphaComponent(0.85)`**：一旦先调用 `withAlphaComponent`，AppKit 就当场按当时的外观把语义色解析成**固定 RGB**（深色下就是 0.118 灰），之后即使在外观上下文里再取 `cgColor` 也拿不到新值，于是切换浅色后顶部工具条永远是深灰。
   - 现在 `applyLayerBackground(_:alpha:)` / `applyLayerBorder(_:alpha:)` 改为**先在本外观内解析基色，再在同一个外观上下文里叠加透明度**，透明度不再由调用方提前烘焙。
   - 受影响并已修正的位置：全局顶部工具条（路径文字、前进/后退、右侧整排功能图标所在区域）、窗格工具条的导航按钮组与操作按钮组、路径栏、路径编辑框描边。
+- 顺带清理同样会「烘焙」颜色的地方：偏好设置中的快捷键录制框、滚轮修饰键录制框改为在外观变化时重新取色；截图编辑器的分隔线改用系统分隔线控件（`NSBox` 分隔线样式），浅色下不再是一条看不见的白线。
 - 外观刷新链路加固：新增 `Theme.resolvedAppearance`（按设置推算目标外观，不依赖视图缓存的 `effectiveAppearance`）；`Theme.applyAppearance()` 内**立即广播 + 下一轮 RunLoop 再广播一次**外观变化通知，避免 `NSApp.appearance` 刚赋值时视图外观未稳定导致刷新取到旧值；主界面、各窗格、侧栏分别监听并重刷，表头、滚动区、子视图一并强制重绘。
 
 ### 新增
