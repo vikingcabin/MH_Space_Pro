@@ -181,7 +181,7 @@ MHSpace/
 ## 发布
 
 ```bash
-./release-dmg.sh 1.1      # 打包 dist/MH_Space_Pro-1.1-macos-arm64.dmg 并创建/更新 Release
+./release-dmg.sh 1.2      # 打包 dist/MH_Space_Pro-1.2-macos-arm64.dmg 并创建/更新 Release
 ```
 
 脚本依赖钥匙串里 `github.com` 的访问令牌（仓库级已配置 `credential.helper=osxkeychain`）。GitHub 直连在国内网络下不稳定，本仓库已配置 `http.proxy=http://127.0.0.1:7897` 与 `http.version=HTTP/1.1`，偶发 TLS 报错重试即可。
@@ -189,6 +189,14 @@ MHSpace/
 ---
 
 ## 更新日志
+
+> 完整、逐条的历史记录见 [CHANGELOG.md](CHANGELOG.md)，这里只保留摘要。
+
+### 1.2
+
+- **彻底修复浅色模式下列表之外仍残留深色／灰色区块的问题**（复现路径：设置里先选「浅色」→ 再勾「跟随系统」→ 再取消勾选，顶部全局工具条一直停在深灰）。根因是 `NSColor.controlBackgroundColor.withAlphaComponent(0.85)` 这种写法会在调用 `withAlphaComponent` 的瞬间按当时外观把语义色解析成**固定 RGB**，之后切换浅色也刷不回白。现在透明度一律在目标外观上下文里叠加，顶部工具条、路径栏、窗格按钮组、编辑框描边全部跟随外观变化。
+- 外观刷新链路加固：按设置推算目标外观（`Theme.resolvedAppearance`），外观切换时立即 + 下一轮 RunLoop 各广播一次变化通知，表头 / 滚动区 / 子视图统一重绘。
+- 新增 `CHANGELOG.md`，逐版本记录新增／变更／修复。
 
 ### 1.1
 
@@ -212,7 +220,7 @@ MHSpace/
 - 从 **1.0** 重新起算，`CFBundleShortVersionString` 与 `CFBundleVersion` 保持一致。
 - 功能增删、界面调整 → 次版本号 +1（1.1、1.2 …）；纯修复、文案与细节微调 → 补丁号 +1（1.1.1、1.1.2 …）。
 - **主版本号（2.0、3.0 …）由项目所有者决定**，不由日常开发自动提升。
-- 每次发版都在上面的「更新日志」里追加一条对应版本的说明。
+- 每次发版都同步更新两处：本 README 的「更新日志」写摘要，[CHANGELOG.md](CHANGELOG.md) 写完整条目。
 
 ---
 

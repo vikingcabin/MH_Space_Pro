@@ -928,7 +928,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         toolbarView.applyLayerBorder(NSColor.clear)
 
         navGroupView.wantsLayer = true
-        navGroupView.applyLayerBackground(NSColor.quaternaryLabelColor.withAlphaComponent(0.20))
+        navGroupView.applyLayerBackground(NSColor.quaternaryLabelColor, alpha: 0.20)
         navGroupView.layer?.cornerRadius = 7
         toolbarView.addSubview(navGroupView)
 
@@ -952,7 +952,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         toolbarView.addSubview(searchField)
 
         actionGroupView.wantsLayer = true
-        actionGroupView.applyLayerBackground(NSColor.quaternaryLabelColor.withAlphaComponent(0.20))
+        actionGroupView.applyLayerBackground(NSColor.quaternaryLabelColor, alpha: 0.20)
         actionGroupView.layer?.cornerRadius = 7
         toolbarView.addSubview(actionGroupView)
 
@@ -989,7 +989,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathBarView.layer?.cornerRadius = 7
         pathBarView.layer?.borderWidth = 1
         pathBarView.applyLayerBorder(NSColor.separatorColor)
-        pathBarView.applyLayerBackground(NSColor.controlBackgroundColor.withAlphaComponent(0.45))
+        pathBarView.applyLayerBackground(NSColor.controlBackgroundColor, alpha: 0.45)
         headerView.addSubview(pathBarView)
 
         pathControl.font = NSFont.systemFont(ofSize: 12)
@@ -1011,7 +1011,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathEditField.wantsLayer = true
         pathEditField.layer?.cornerRadius = 5
         pathEditField.layer?.borderWidth = 1
-        pathEditField.applyLayerBorder(NSColor.controlAccentColor.withAlphaComponent(0.75))
+        pathEditField.applyLayerBorder(NSColor.controlAccentColor, alpha: 0.75)
         pathEditField.target = self
         pathEditField.action = #selector(pathEditFieldCommitted(_:))
         pathEditField.onEscape = { [weak self] in self?.pathEditFieldCancelled() }
@@ -1423,19 +1423,30 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 浅色 / 深色切换后，把 layer 上已解析好的语义色重新取一次
     func refreshAppearanceSensitiveColors() {
-        let app = view.effectiveAppearance
-        headerView.layer?.backgroundColor = Theme.cgColor(NSColor.windowBackgroundColor, appearance: app)
-        navGroupView.layer?.backgroundColor = Theme.cgColor(
-            NSColor.quaternaryLabelColor.withAlphaComponent(0.20), appearance: app)
-        actionGroupView.layer?.backgroundColor = Theme.cgColor(
-            NSColor.quaternaryLabelColor.withAlphaComponent(0.20), appearance: app)
+        headerView.applyLayerBackground(NSColor.windowBackgroundColor)
+        navGroupView.applyLayerBackground(NSColor.quaternaryLabelColor, alpha: 0.20)
+        actionGroupView.applyLayerBackground(NSColor.quaternaryLabelColor, alpha: 0.20)
         updatePaneBackground()
-        // setActive 在状态未变化时会提前返回，这里强制重刷一次边框
+        // setActive 在状态未变化时会提前返回，这里强制重刷一次边框与路径栏底色
         let active = isActivePane
         isActivePane = !active
         setActive(active)
         tableView.reloadData()
         collectionView.reloadData()
+        // 表头与滚动区由 AppKit 绘制，深浅色切换后要显式重绘
+        tableView.headerView?.needsDisplay = true
+        tableView.enclosingScrollView?.needsDisplay = true
+        collectionView.needsDisplay = true
+        pathBarView.needsDisplay = true
+        recurseNeedsDisplay(in: view)
+    }
+
+    /// 让所有子视图重新按新外观绘制（NSPathControl、按钮等自绘控件）
+    private func recurseNeedsDisplay(in parent: NSView) {
+        for sub in parent.subviews {
+            sub.needsDisplay = true
+            recurseNeedsDisplay(in: sub)
+        }
     }
 
     private func installAppearanceObserver() {
