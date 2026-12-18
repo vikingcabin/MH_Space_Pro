@@ -26,6 +26,22 @@ enum Theme {
             window.appearance = appearance
             window.contentView?.needsDisplay = true
         }
+        // 视图层的 effectiveAppearance 要等这一轮布局之后才稳定，
+        // 立刻取色会拿到旧外观（浅色 <-> 跟随系统来回切时尤其明显），
+        // 因此这里补一次下一轮 runloop 的重刷。
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
+        }
+    }
+
+    /// 解析颜色时应使用的外观：按设置推算，不依赖视图里可能还没更新的 effectiveAppearance
+    static var resolvedAppearance: NSAppearance {
+        switch AppSettings.appAppearance {
+        case .light: return NSAppearance(named: .aqua) ?? NSApp.effectiveAppearance
+        case .dark: return NSAppearance(named: .darkAqua) ?? NSApp.effectiveAppearance
+        case .system: return NSApp.effectiveAppearance
+        }
     }
 
     private static func isDark(_ appearance: NSAppearance?) -> Bool {
@@ -106,17 +122,26 @@ final class AppearanceObserverView: NSView {
 extension NSView {
     /// 给 layer 上色。语义色（windowBackgroundColor 等）如果直接取 .cgColor，
     /// 会按 App 默认外观解析，切换浅/深色后就固定成旧颜色，必须在本视图外观下解析。
-    func applyLayerBackground(_ color: NSColor?) {
+    func applyLayerBackground(_ color: NSColor?, alpha: CGFloat = 1) {
         guard let color else { layer?.backgroundColor = nil; return }
+        // 关键：透明度必须在本外观内再叠加。
+        // 若调用方先 color.withAlphaComponent(x) 再取 cgColor，语义色会被按“当前默认外观”
+        // 提前解析成固定 RGB，之后切浅色也刷不回白（曾导致顶部工具条一直是深灰）。
         var resolved = color.cgColor
-        effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+        Theme.resolvedAppearance.performAsCurrentDrawingAppearance {
+            let base = NSColor(cgColor: color.cgColor) ?? color
+            resolved = alpha >= 1 ? base.cgColor : base.withAlphaComponent(alpha).cgColor
+        }
         layer?.backgroundColor = resolved
     }
 
-    func applyLayerBorder(_ color: NSColor?) {
+    func applyLayerBorder(_ color: NSColor?, alpha: CGFloat = 1) {
         guard let color else { layer?.borderColor = nil; return }
         var resolved = color.cgColor
-        effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+        Theme.resolvedAppearance.performAsCurrentDrawingAppearance {
+            let base = NSColor(cgColor: color.cgColor) ?? color
+            resolved = alpha >= 1 ? base.cgColor : base.withAlphaComponent(alpha).cgColor
+        }
         layer?.borderColor = resolved
     }
 }

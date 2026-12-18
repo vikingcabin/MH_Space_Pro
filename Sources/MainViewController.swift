@@ -98,7 +98,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         installAppearanceObserver()
 
         NotificationCenter.default.addObserver(
-            self, selector: #selector(updateGlobalWallpaper),
+            self, selector: #selector(appearanceDidChange),
             name: .mhSpaceProAppearanceChanged, object: nil
         )
         NotificationCenter.default.addObserver(
@@ -295,12 +295,16 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         view.addSubview(observer)
     }
 
+    @objc private func appearanceDidChange() {
+        updateGlobalWallpaper()
+        refreshAppearanceSensitiveColors()
+    }
+
     private func refreshAppearanceSensitiveColors() {
-        globalToolbar.layer?.backgroundColor = Theme.cgColor(
-            NSColor.controlBackgroundColor.withAlphaComponent(0.85),
-            appearance: globalToolbar.effectiveAppearance)
-        globalToolbar.layer?.borderColor = Theme.cgColor(NSColor.separatorColor,
-                                                         appearance: globalToolbar.effectiveAppearance)
+        globalToolbar.applyLayerBackground(NSColor.controlBackgroundColor, alpha: 0.85)
+        globalToolbar.applyLayerBorder(NSColor.separatorColor)
+        globalToolbar.needsDisplay = true
+        view.needsDisplay = true
         updatePaneBorders()
         for pane in panes { pane.refreshAppearanceSensitiveColors() }
         sidebar.refreshAppearanceSensitiveColors()
@@ -308,7 +312,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
     private func buildGlobalToolbar() {
         globalToolbar.wantsLayer = true
-        globalToolbar.applyLayerBackground(NSColor.controlBackgroundColor.withAlphaComponent(0.85))
+        globalToolbar.applyLayerBackground(NSColor.controlBackgroundColor, alpha: 0.85)
         globalToolbar.layer?.borderWidth = 1
         globalToolbar.applyLayerBorder(NSColor.separatorColor)
 

@@ -209,9 +209,11 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 
     /// 浅色 / 深色切换后重新解析 layer 上已解析好的语义色
     func refreshAppearanceSensitiveColors() {
-        view.layer?.backgroundColor = Theme.cgColor(NSColor.windowBackgroundColor,
-                                                   appearance: view.effectiveAppearance)
+        view.applyLayerBackground(NSColor.windowBackgroundColor)
         tableView.reloadData()
+        tableView.headerView?.needsDisplay = true
+        tableView.enclosingScrollView?.needsDisplay = true
+        view.needsDisplay = true
     }
 
     private func installAppearanceObserver() {
