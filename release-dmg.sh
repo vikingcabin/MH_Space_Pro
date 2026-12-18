@@ -24,36 +24,32 @@ if [ "$BUILT_VER" != "$VERSION" ]; then
 fi
 
 # Release 说明（新建/覆盖都用同一份，保证覆盖后说明也是最新的）
-VERSION="$VERSION" python3 - > "$BODY_JSON" <<'PY'
+VERSION="$VERSION" python3 - > "$BODY_JSON" <<'PYEOF'
 import json, os
+v = os.environ["VERSION"]
 body = (
-    "## " + os.environ["VERSION"] + "\n\n"
-    "### 网络 NAS\n"
-    "- 偏好设置「布局」页新增「网络 NAS」区块：添加 NAS 向导（IPv4 地址 → 账号密码 → 多选共享文件夹）\n"
-    "- 添加后挂载点出现在侧边栏「位置」，可重命名显示名称、可移除；密码保存在系统钥匙串\n"
-    "- 每 5 秒静默重连，删除连接后自动清理残留挂载，成功与失败都不打扰\n\n"
-    "### 复制 / 移动\n"
-    "- 新增 Windows 风格进度窗口：百分比、进度条、速度、剩余时间、当前文件与项目计数，支持暂停/继续与取消\n"
-    "- 重新排版界面；完成时显示绿色完成状态与平均速度，完成或取消后自动关闭\n"
-    "- 修复大文件复制/移动完成后进度窗口卡在 99% 不消失、点「取消」也无效的问题\n"
-    "- 同一磁盘内移动文件改用目录项 rename，瞬间完成，不再退化成逐字节复制\n"
-    "- 同卷、非 SMB 的文件移动（单个或多个、任意大小）不弹进度窗；文件夹移动及跨卷/SMB 照常显示\n"
-    "- 单个非文件夹文件 ≤50MB 的复制/移动静默完成，不弹进度窗\n\n"
-    "### 界面\n"
-    "- 图标模式状态栏：选中单个文件时在右侧显示该文件大小，未选中时显示当前目录内所有文件的总大小（不含文件夹）\n\n"
-    "### 修正\n"
-    "- 修复进出全屏后图标区顶部出现空白、文件整体下移且点不中的问题\n"
-    "- 修复隐藏常用后缀名后列表「类型」列 mp4 / mkv 等显示为「文件」的问题（动态 UTI 无描述时按后缀回退）\n"
-    "- 修复删除 NAS 连接后侧边栏仍显示旧挂载的问题（卸载路径错误）\n"
-    "- 修复添加 NAS 向导按钮无响应、窗口无法关闭的问题\n"
-    "- 修复向 NAS（SMB 挂载）移动/复制文件失败的问题（macOS 27 兼容性）\n"
-    "- NAS / U 盘等无废纸篓的卷不再显示「移到废纸篓」，避免弹出「宗卷没有废纸篓」错误\n"
-    "- 移除布局页无用的「新窗口」说明卡片\n\n"
-    "### 光标\n"
-    "- 「VNC 兼容」改为「鼠标光标静态（仅首帧）」，勾选后所有光标都只取首帧，不再播放动画\n"
+    "## MH Space Pro " + v + "\n\n"
+    "macOS 三窗格文件管理器（Finder 增强型替代）。\n\n"
+    "### 系统要求（必读）\n"
+    "- **仅支持 Apple Silicon（arm64）Mac**：M1 / M2 / M3 / M4 及后续机型，**Intel Mac 无法运行**。\n"
+    "- **最低系统版本：macOS 18.0**（二进制 `minos = 18.0`，低于该版本无法启动）。\n"
+    "- 未做 Apple 开发者签名与公证：首次打开请**右键 App → 打开**，或到「系统设置 → 隐私与安全性」里点「仍要打开」。\n"
+    "- 内置 `7zz` 仅 arm64，Intel 机器上压缩/解压不可用（与本版本无关，仅作说明）。\n\n"
+    "### 本次更新（1.2 → 1.2.2）\n\n"
+    "**修复**\n"
+    "- 浅色模式残留灰黑区块：顶部全局工具条、窗格路径栏（面包屑条）、窗格按钮组、路径编辑框描边在切到浅色后仍停在深色。根因是 `withAlphaComponent(...).cgColor` 会在调用瞬间把语义色按当时外观烘焙成固定 RGB，现改为在目标外观内解析后再叠加透明度。\n"
+    "- Dock 右键「退出」与 `⌘Q` 退不掉（只能 ⌥ 强制退出）：此前退出请求被改写成「隐藏到后台」。现在用户主动退出一律真正结束进程；只关闭窗口仍隐藏后台、截图热键继续可用。\n"
+    "- 应用菜单补上标准 `⌘Q`「退出 MH Space Pro」项。\n"
+    "- Finder / Dock 中 App 显示为空白通用图标：包内 icns 正常，属 LaunchServices / Finder 图标缓存未刷新，`build.sh` 收尾已自动 `touch` + `lsregister -f`。\n"
+    "- 偏好设置里快捷键／修饰键录制框、截图编辑器分隔线在浅色下的取色问题。\n\n"
+    "**变更**\n"
+    "- 「隐藏常用后缀名」默认关闭：默认完整显示文件后缀。\n\n"
+    "**文档**\n"
+    "- 新增 `CHANGELOG.md`，逐版本记录新增／变更／修复；README 的版本号规则与更新日志同步维护。\n\n"
+    "完整历史见仓库内 `CHANGELOG.md`。"
 )
 print(json.dumps({"body": body}))
-PY
+PYEOF
 
 echo "==> 1/3 打包 DMG"
 mkdir -p dist "$STAGE"
@@ -72,7 +68,8 @@ diskutil image create from "$STAGE" --format UDZO --volumeName "MH Space Pro $VE
 if ! hdiutil verify "$DMG" >/dev/null 2>&1; then
   echo "DMG 校验失败，已中止（不要上传损坏的镜像）"; exit 1
 fi
-echo "    $(basename "$DMG")  $(stat -f "%z" "$DMG") 字节，校验通过"
+cp "$DMG" "build/$(basename "$DMG")"
+echo "    $(basename "$DMG")  $(stat -f "%z" "$DMG") 字节，校验通过（已同时放到 build/）"
 
 echo "==> 2/3 创建/覆盖 Release"
 TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential-osxkeychain get 2>/dev/null | sed -n 's/^password=//p')
