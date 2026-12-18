@@ -22,3 +22,15 @@ DerivedData/
 # Release binaries
 MH_Space_Pro-*.zip
 MH_Space_Pro-*.dmg
+
+# 隐私：绝不提交个人截图 / 私人文件（仓库只放程序本身）
+Screenshot*.png
+Screenshot*.jpg
+Screenshot*.jpeg
+截屏*.png
+屏幕快照*.png
+CleanShot*.png
+Snipaste*.png
+*.heic
+*.numbers
+*.pages
