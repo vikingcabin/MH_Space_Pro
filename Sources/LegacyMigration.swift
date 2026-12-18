@@ -11,7 +11,7 @@ enum LegacyMigration {
     private static let legacyBundleID = "com.workbuddy.xspace"
     private static let legacySupportFolder = "XSpace"
     private static let legacyLaunchAgentLabel = "com.workbuddy.xspace.startup"
-    private static let markerKey = "mh_space_pro.migratedFromXSpace"
+    private static let markerKey = "mh_space_pro.migratedFromLegacy"
 
     static func runIfNeeded() {
         let defaults = UserDefaults.standard
