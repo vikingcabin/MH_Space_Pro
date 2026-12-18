@@ -177,6 +177,7 @@ MHSpace/
 - 调试用环境变量：`MHSPACE_PREFS_TAB=general|shortcuts|layout|appearance|contextMenu|sevenZip|fileIcons` 可直接定位偏好设置页；命令行参数 `--launch-background` 模拟登录项后台启动。
 - 版本号统一改 `Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion`，同时更新 `release-dmg.sh` 里的 `VERSION` 默认值；版本号自 1.0 起。
 - 提交信息用约定式前缀（`feat:` / `fix:` / `refactor:` / `chore:`）+ 中文说明。
+- **隐私约定**：仓库只放程序本身（源码、图标、第三方组件、文档），**不得提交任何本机截图、个人文件、日志或用户数据**；`.gitignore` 已屏蔽常见截图命名（`Screenshot*` / `截屏*` / `屏幕快照*` / `CleanShot*` / `Snipaste*`）与 `.heic`、`.numbers`、`.pages`。
 
 ## 发布
 
