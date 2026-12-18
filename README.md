@@ -129,7 +129,7 @@ open "build/MH Space Pro.app"
 ## 项目结构
 
 ```
-MHSpace/
+MH Space Pro/
 ├── build.sh                  # 编译 App、拷贝资源、签名助手与主程序
 ├── release-dmg.sh            # 打 DMG 并发布到 GitHub Release
 ├── Info.plist                # 应用清单（名称、标识、版本、归档文件关联）
