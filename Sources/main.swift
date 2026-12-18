@@ -1205,7 +1205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(withTitle: L("截图"), action: #selector(takeScreenshot), keyEquivalent: "").target = self
         menu.addItem(withTitle: L("偏好设置…"), action: #selector(showPreferences), keyEquivalent: ",").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("彻底退出 MH Space Pro"), action: #selector(reallyQuit), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("退出 MH Space Pro"), action: #selector(reallyQuit), keyEquivalent: "").target = self
         item.menu = menu
         statusItem = item
     }
@@ -1239,16 +1239,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         isSystemShuttingDown = true
     }
 
-    /// ⌘Q / Dock 退出 / 点红叉都改为隐藏到后台，保证全局截图热键常驻；
-    /// 但系统关机/重启/注销必须放行，否则会出现「MH Space Pro 阻止了关机」并卡住关机流程。
+    /// 用户主动退出（Dock 右键「退出」、⌘Q、AppleScript quit、菜单「彻底退出」）一律真正退出。
+    /// 想常驻后台请用「关闭窗口」或菜单里的「隐藏到后台」，不要用退出。
+    /// 说明：早期版本把退出请求改成“隐藏到后台”，导致 Dock 里点退出看起来毫无反应，
+    /// 只能强制退出，体验不可接受，因此改为符合 macOS 惯例的行为。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // 收到 willPowerOffNotification（关机/重启）或用户点了“彻底退出”：立即退出
-        if allowTermination || isSystemShuttingDown { return .terminateNow }
-        // 注销（logout）不会发 willPowerOffNotification，但此时没有键盘/鼠标事件触发退出，
-        // 而用户主动 ⌘Q 会带 keyDown 事件。借此区分：无用户事件的退出请求视为系统发起，放行。
-        if !allowTermination, sender.currentEvent == nil { return .terminateNow }
-        hideToBackground()
-        return .terminateCancel
+        .terminateNow
     }
 
     /// 隐藏主窗口与偏好设置窗口，但不关闭截图浮层/图钉，进程继续运行
@@ -1382,7 +1378,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(withTitle: L("隐藏其他"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h").target = NSApp
         menu.addItem(.separator())
         menu.addItem(withTitle: L("关闭到后台（截图仍可用）"), action: #selector(hideToBackground), keyEquivalent: "").target = self
-        menu.addItem(withTitle: L("彻底退出 MH Space Pro"), action: #selector(reallyQuit), keyEquivalent: "").target = self
+        // 标准 ⌘Q：真正退出（此前菜单里没有 ⌘Q，按下没有任何反应）
+        let quitItem = NSMenuItem(title: L("退出 MH Space Pro"), action: #selector(reallyQuit), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
         return menu
     }
 

@@ -11,6 +11,14 @@
 
 ---
 
+## [1.2.2] — 2025-12-18
+
+### 修复
+
+- **Dock 右键「退出」无法退出应用**（只能 ⌥ 强制退出）。原因：`applicationShouldTerminate(_:)` 以前把用户主动退出改写成「隐藏到后台」，以保留全局截图热键；结果在 Dock 里点退出毫无反馈。现在**用户主动退出（Dock 退出、`⌘Q`、菜单「退出」、AppleScript quit）一律真正结束进程**；只关闭窗口时仍然隐藏到后台，截图热键继续可用。
+- 应用菜单缺少标准 `⌘Q`：此前按下没有任何反应。现在补上「退出 MH Space Pro」（`⌘Q`），状态栏菜单里的「彻底退出」也统一改名为「退出 MH Space Pro」。
+- **App 图标在 Finder / Dock 中显示为空白通用图标**。排查结果：包内 `Assets/MH Space Pro.icns` 有效（1024×1024，`CFBundleIconFile` 指向正确），用 `lsregister -f` 重新注册后 `NSWorkspace.icon(forFile:)` 能取到紫色 MH 图标 —— 属于反复重建同一路径后 LaunchServices / Finder 的图标缓存未刷新。`build.sh` 现在收尾会 `touch` 包体并执行 `lsregister -f`，此后重建不再出现该现象。
+
 ## [1.2.1] — 2025-12-18
 
 ### 修复

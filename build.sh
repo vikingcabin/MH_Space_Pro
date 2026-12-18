@@ -35,4 +35,10 @@ rm -f "$APP/Contents/MacOS/MH Space Pro.cstemp" "$HELPER/Contents/MacOS/SevenZip
 codesign --force --sign - "$HELPER" >/dev/null 2>&1 || true
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 
+# 重新构建后刷新 LaunchServices 记录并 touch 包体，
+# 否则 Finder / Dock 可能继续用旧的图标缓存（表现为 App 显示成空白通用图标）。
+touch "$APP"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+[ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$APP" >/dev/null 2>&1 || true
+
 echo "$APP"
