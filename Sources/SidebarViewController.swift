@@ -66,12 +66,12 @@ private final class SidebarCellView: NSTableCellView {
         addSubview(ejectButton)
 
         capacityTrack.wantsLayer = true
-        capacityTrack.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
+        capacityTrack.applyLayerBackground(NSColor.quaternaryLabelColor)
         capacityTrack.layer?.cornerRadius = SidebarMetrics.capacityTrackHeight / 2
         // 柱状图整体 50% 透明；容量文字是兄弟视图，不受影响
         capacityTrack.alphaValue = 0.5
         capacityFill.wantsLayer = true
-        capacityFill.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+        capacityFill.applyLayerBackground(NSColor.controlAccentColor)
         capacityFill.layer?.cornerRadius = SidebarMetrics.capacityTrackHeight / 2
         capacityTrack.addSubview(capacityFill)
         capacityTrack.isHidden = true
@@ -201,7 +201,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         root.wantsLayer = true
         // 不透明底色 + 上方叠壁纸切片（前台 20% / 后台 10%），
         // 底层始终不透明，前后台各自稳定，不会被系统材质改明暗。
-        root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        root.applyLayerBackground(NSColor.windowBackgroundColor)
         root.layer?.masksToBounds = true
         view = root
         installAppearanceObserver()

@@ -308,9 +308,9 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
     private func buildGlobalToolbar() {
         globalToolbar.wantsLayer = true
-        globalToolbar.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.85).cgColor
+        globalToolbar.applyLayerBackground(NSColor.controlBackgroundColor.withAlphaComponent(0.85))
         globalToolbar.layer?.borderWidth = 1
-        globalToolbar.layer?.borderColor = NSColor.separatorColor.cgColor
+        globalToolbar.applyLayerBorder(NSColor.separatorColor)
 
         globalTitleLabel.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         globalTitleLabel.textColor = .secondaryLabelColor

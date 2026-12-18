@@ -122,7 +122,7 @@ final class FileInfoWindowController: NSWindowController, NSWindowDelegate {
     private func addSeparator(y: CGFloat, in root: NSView) {
         let line = NSView(frame: NSRect(x: 22, y: y, width: 416, height: 1))
         line.wantsLayer = true
-        line.layer?.backgroundColor = NSColor.separatorColor.cgColor
+        line.applyLayerBackground(NSColor.separatorColor)
         root.addSubview(line)
     }
 

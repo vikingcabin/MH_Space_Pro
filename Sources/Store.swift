@@ -403,10 +403,10 @@ enum AppSettings {
         set { defaults.set(newValue, forKey: hiddenKey) }
     }
 
-    /// 隐藏常用后缀名：对常见类型（图片 / 音视频 / 压缩包 / 文档 / 安装包）隐藏扩展名，
-    /// 其余后缀仍显示，避免同名文件无法区分。默认开启。
+    /// 隐藏常用后缀名：对常见类型（图片 / 音视频 / 压缩包 / 文档 / 安装包）隐藏扩展名。
+    /// 默认关闭，即默认完整显示后缀名；只有用户手动勾选后才隐藏。
     static var hideKnownExtensions: Bool {
-        get { defaults.object(forKey: hideKnownExtensionsKey) as? Bool ?? true }
+        get { defaults.object(forKey: hideKnownExtensionsKey) as? Bool ?? false }
         set { defaults.set(newValue, forKey: hideKnownExtensionsKey) }
     }
 

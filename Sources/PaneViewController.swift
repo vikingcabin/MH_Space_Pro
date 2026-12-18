@@ -700,11 +700,11 @@ final class IconCollectionViewItem: NSCollectionViewItem {
                             light: NSColor.black.withAlphaComponent(0.06)),
                 appearance: selectionBackgroundView.effectiveAppearance)
             // 文件名使用蓝色圆角标签 + 白字
-            nameLabel.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+            nameLabel.applyLayerBackground(NSColor.controlAccentColor)
             nameLabel.textColor = .white
         } else {
-            selectionBackgroundView.layer?.backgroundColor = NSColor.clear.cgColor
-            nameLabel.layer?.backgroundColor = NSColor.clear.cgColor
+            selectionBackgroundView.applyLayerBackground(NSColor.clear)
+            nameLabel.applyLayerBackground(NSColor.clear)
             nameLabel.textColor = .labelColor
         }
     }
@@ -912,23 +912,23 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     private func buildUI() {
         containerView.wantsLayer = true
-        containerView.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        containerView.applyLayerBackground(NSColor.windowBackgroundColor)
 
         // 窗格内只保留路径栏；功能工具栏统一放在全局工具栏中，由 MainViewController 托管
         headerView.frame = NSRect(x: 0, y: 0, width: view.bounds.width, height: 38)
         headerView.autoresizingMask = []
         headerView.wantsLayer = true
-        headerView.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        headerView.applyLayerBackground(NSColor.windowBackgroundColor)
         containerView.addSubview(headerView)
 
         // 全局工具栏：左侧前进/后退 + 标题，右侧功能按钮组
         toolbarView.wantsLayer = true
         toolbarView.layer?.cornerRadius = 8
         toolbarView.layer?.borderWidth = 1
-        toolbarView.layer?.borderColor = NSColor.clear.cgColor
+        toolbarView.applyLayerBorder(NSColor.clear)
 
         navGroupView.wantsLayer = true
-        navGroupView.layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.20).cgColor
+        navGroupView.applyLayerBackground(NSColor.quaternaryLabelColor.withAlphaComponent(0.20))
         navGroupView.layer?.cornerRadius = 7
         toolbarView.addSubview(navGroupView)
 
@@ -952,7 +952,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         toolbarView.addSubview(searchField)
 
         actionGroupView.wantsLayer = true
-        actionGroupView.layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.20).cgColor
+        actionGroupView.applyLayerBackground(NSColor.quaternaryLabelColor.withAlphaComponent(0.20))
         actionGroupView.layer?.cornerRadius = 7
         toolbarView.addSubview(actionGroupView)
 
@@ -988,8 +988,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathBarView.wantsLayer = true
         pathBarView.layer?.cornerRadius = 7
         pathBarView.layer?.borderWidth = 1
-        pathBarView.layer?.borderColor = NSColor.separatorColor.cgColor
-        pathBarView.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.45).cgColor
+        pathBarView.applyLayerBorder(NSColor.separatorColor)
+        pathBarView.applyLayerBackground(NSColor.controlBackgroundColor.withAlphaComponent(0.45))
         headerView.addSubview(pathBarView)
 
         pathControl.font = NSFont.systemFont(ofSize: 12)
@@ -1011,7 +1011,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathEditField.wantsLayer = true
         pathEditField.layer?.cornerRadius = 5
         pathEditField.layer?.borderWidth = 1
-        pathEditField.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.75).cgColor
+        pathEditField.applyLayerBorder(NSColor.controlAccentColor.withAlphaComponent(0.75))
         pathEditField.target = self
         pathEditField.action = #selector(pathEditFieldCommitted(_:))
         pathEditField.onEscape = { [weak self] in self?.pathEditFieldCancelled() }
@@ -1455,7 +1455,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private func updatePaneBackground() {
         let hasOwnWallpaper = !(AppSettings.paneWallpaperPath(for: index) ?? "").isEmpty
         let transparent = workspaceWallpaperActive && !hasOwnWallpaper
-        containerView.layer?.backgroundColor = (transparent ? NSColor.clear : NSColor.windowBackgroundColor).cgColor
+        containerView.applyLayerBackground(transparent ? NSColor.clear : NSColor.windowBackgroundColor)
     }
 
     override func viewDidLayout() {
@@ -2135,7 +2135,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         field.wantsLayer = true
         field.layer?.cornerRadius = 3
         field.layer?.borderWidth = 1.5
-        field.layer?.borderColor = NSColor.controlAccentColor.cgColor
+        field.applyLayerBorder(NSColor.controlAccentColor)
         anchor.container.addSubview(field)
         inlineRenameField = field
         inlineRenameURL = url

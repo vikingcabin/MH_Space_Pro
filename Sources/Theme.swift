@@ -102,3 +102,21 @@ final class AppearanceObserverView: NSView {
         onChange?()
     }
 }
+
+extension NSView {
+    /// 给 layer 上色。语义色（windowBackgroundColor 等）如果直接取 .cgColor，
+    /// 会按 App 默认外观解析，切换浅/深色后就固定成旧颜色，必须在本视图外观下解析。
+    func applyLayerBackground(_ color: NSColor?) {
+        guard let color else { layer?.backgroundColor = nil; return }
+        var resolved = color.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+        layer?.backgroundColor = resolved
+    }
+
+    func applyLayerBorder(_ color: NSColor?) {
+        guard let color else { layer?.borderColor = nil; return }
+        var resolved = color.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+        layer?.borderColor = resolved
+    }
+}
