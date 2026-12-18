@@ -1132,9 +1132,10 @@ final class ScreenshotEditorController: NSObject {
         fontSizeControl.isHidden = true
 
         for _ in 0..<3 {
-            let line = NSView(frame: .zero)
-            line.wantsLayer = true
-            line.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.16).cgColor
+            // 用 NSBox 的分隔线样式：颜色由系统按当前外观自动解析，浅色下不会变成看不见的白线
+            let line = NSBox(frame: .zero)
+            line.boxType = .separator
+            line.titlePosition = .noTitle
             separators.append(line)
         }
 

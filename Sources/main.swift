@@ -33,13 +33,23 @@ final class ShortcutRecorder: NSView {
 
     override var acceptsFirstResponder: Bool { readyToRecord }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshLayerColors()
+    }
+
+    /// 语义色必须在外观上下文里解析，否则浅/深色切换后固定成旧颜色
+    private func refreshLayerColors() {
+        applyLayerBorder(NSColor.separatorColor)
+        applyLayerBackground(NSColor.controlBackgroundColor)
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.cornerRadius = 6
         layer?.borderWidth = 1
-        layer?.borderColor = NSColor.separatorColor.cgColor
-        layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+        refreshLayerColors()
 
         label.frame = NSRect(x: 10, y: 4, width: frameRect.width - 20, height: 18)
         label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
@@ -136,13 +146,23 @@ final class ModifierRecorder: NSView {
 
     override var acceptsFirstResponder: Bool { readyToRecord }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshLayerColors()
+    }
+
+    /// 语义色必须在外观上下文里解析，否则浅/深色切换后固定成旧颜色
+    private func refreshLayerColors() {
+        applyLayerBorder(NSColor.separatorColor)
+        applyLayerBackground(NSColor.controlBackgroundColor)
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.cornerRadius = 6
         layer?.borderWidth = 1
-        layer?.borderColor = NSColor.separatorColor.cgColor
-        layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+        refreshLayerColors()
 
         label.frame = NSRect(x: 10, y: 4, width: frameRect.width - 20, height: 18)
         label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
