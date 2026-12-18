@@ -7,7 +7,10 @@ APP="$ROOT/build/MH Space Pro.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -O -framework SystemConfiguration \
+# 必须显式指定部署目标：不指定时 swiftc 会用工具链自带的默认值，
+# 那个默认值是不存在的 macOS 大版本号，写进二进制与 Info.plist 会变成错误信息。
+DEPLOY_TARGET="arm64-apple-macosx26.0"
+swiftc -O -target "$DEPLOY_TARGET" -framework SystemConfiguration \
     "$ROOT"/Sources/*.swift -o "$APP/Contents/MacOS/MH Space Pro"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Assets/MH Space Pro.icns" "$APP/Contents/Resources/MH Space Pro.icns"
@@ -22,7 +25,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 HELPER_SRC="$ROOT/Helper/SevenZipDock"
 HELPER="$APP/Contents/Resources/SevenZipDock.app"
 mkdir -p "$HELPER/Contents/MacOS" "$HELPER/Contents/Resources"
-swiftc -O "$HELPER_SRC/main.swift" -o "$HELPER/Contents/MacOS/SevenZipDock"
+swiftc -O -target "$DEPLOY_TARGET" "$HELPER_SRC/main.swift" -o "$HELPER/Contents/MacOS/SevenZipDock"
 # 必须保证助手可执行，否则 NSWorkspace.open 会报“应用程序 SevenZipDock 无法打开”
 chmod +x "$HELPER/Contents/MacOS/SevenZipDock"
 cp "$HELPER_SRC/Info.plist" "$HELPER/Contents/Info.plist"

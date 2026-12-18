@@ -187,7 +187,9 @@ MHSpace/
 
 产物：`dist/MH_Space_Pro-<版本>-macos-arm64.dmg`，同时复制一份到 `build/`。Release 存在则覆盖资产与说明，可反复执行。
 
-Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最低 macOS 18.0**（二进制 `minos = 18.0`，`Info.plist` 的 `LSMinimumSystemVersion` 与之保持一致）。
+Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最低 macOS 26.0**。
+
+构建脚本显式传入 `-target arm64-apple-macosx26.0`。不指定时 `swiftc` 会用它自带的默认部署目标，而那个默认值是不存在的 macOS 大版本号，写进二进制和 `Info.plist` 就会变成错误信息——所以部署目标必须显式写死。`Info.plist` 的 `LSMinimumSystemVersion` 与二进制 `minos` 必须保持 26.0。
 
 脚本依赖钥匙串里 `github.com` 的访问令牌（仓库级已配置 `credential.helper=osxkeychain`）。GitHub 直连在国内网络下不稳定，本仓库已配置 `http.proxy=http://127.0.0.1:7897` 与 `http.version=HTTP/1.1`，偶发 TLS 报错重试即可。
 
