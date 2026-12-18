@@ -1,16 +1,11 @@
 import Foundation
 import AppKit
 
-/// 未选中窗格的边框颜色：黑色
-private let paneBorderColor = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1.0)
-
-/// 选中（活动）窗格的边框颜色：偏黑的青色（深青绿）
-private let activePaneBorderColor = NSColor(srgbRed: 0.06, green: 0.26, blue: 0.28, alpha: 1.0)
 
 /// 重写分隔条绘制，避免系统默认灰色细线把两侧窗格边框切成双线
 final class BorderedSplitView: NSSplitView {
     override func drawDivider(in rect: NSRect) {
-        paneBorderColor.setFill()
+        Theme.paneBorder().setFill()
         rect.fill()
     }
 }
@@ -100,6 +95,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
         buildPanes(for: currentLayout)
         updatePaneBorders()
+        installAppearanceObserver()
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(updateGlobalWallpaper),
@@ -292,6 +288,24 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         sidebar.setWorkspaceWallpaper(image, canvasSize: outerSplit.bounds.size)
     }
 
+    /// 浅色 / 深色切换后，layer 上已解析的语义色需要重新取一次
+    private func installAppearanceObserver() {
+        let observer = AppearanceObserverView(frame: .zero)
+        observer.onChange = { [weak self] in self?.refreshAppearanceSensitiveColors() }
+        view.addSubview(observer)
+    }
+
+    private func refreshAppearanceSensitiveColors() {
+        globalToolbar.layer?.backgroundColor = Theme.cgColor(
+            NSColor.controlBackgroundColor.withAlphaComponent(0.85),
+            appearance: globalToolbar.effectiveAppearance)
+        globalToolbar.layer?.borderColor = Theme.cgColor(NSColor.separatorColor,
+                                                         appearance: globalToolbar.effectiveAppearance)
+        updatePaneBorders()
+        for pane in panes { pane.refreshAppearanceSensitiveColors() }
+        sidebar.refreshAppearanceSensitiveColors()
+    }
+
     private func buildGlobalToolbar() {
         globalToolbar.wantsLayer = true
         globalToolbar.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.85).cgColor
@@ -373,7 +387,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
                                  keyEquivalent: "")
         hideExt.target = self
         hideExt.state = AppSettings.hideKnownExtensions ? .on : .off
-        hideExt.toolTip = L("对已设置图标的文件类型隐藏后缀名，未设置图标的类型仍显示。")
+        hideExt.toolTip = L("对常见类型（图片 / 音视频 / 压缩包 / 文档）隐藏后缀名，其余类型仍显示。")
         menu.addItem(hideExt)
         menu.addItem(title: AppSettings.sidebarVisible ? L("隐藏侧边栏") : L("显示侧边栏"),
                      action: #selector(globalToggleSidebar), target: self, keyEquivalent: "")
@@ -428,7 +442,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
     }
 
     func splitView(_ splitView: NSSplitView, colorForDividerAt dividerIndex: Int) -> NSColor {
-        paneBorderColor
+        Theme.paneBorder()
     }
 
     func paneDidBecomeActive(_ pane: PaneViewController) {
@@ -500,7 +514,8 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
             pane.view.layer?.cornerRadius = 12
             pane.view.layer?.masksToBounds = true
             pane.view.layer?.borderWidth = 3
-            pane.view.layer?.borderColor = (active ? activePaneBorderColor : paneBorderColor).cgColor
+            let border = active ? Theme.activePaneBorder() : Theme.paneBorder()
+            pane.view.layer?.borderColor = Theme.cgColor(border, appearance: pane.view.effectiveAppearance)
             pane.setActive(active)
         }
         updateActiveToolbar()

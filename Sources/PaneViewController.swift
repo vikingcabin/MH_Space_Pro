@@ -695,7 +695,10 @@ final class IconCollectionViewItem: NSCollectionViewItem {
         guard isViewLoaded else { return }
         if isSelected || isDropTarget {
             // 参考 Finder：图标块用中性灰圆角高亮，底边与蓝色文件名标签对齐
-            selectionBackgroundView.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.10).cgColor
+            selectionBackgroundView.layer?.backgroundColor = Theme.cgColor(
+                Theme.color(dark: NSColor.white.withAlphaComponent(0.10),
+                            light: NSColor.black.withAlphaComponent(0.06)),
+                appearance: selectionBackgroundView.effectiveAppearance)
             // 文件名使用蓝色圆角标签 + 白字
             nameLabel.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
             nameLabel.textColor = .white
@@ -847,6 +850,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
         super.viewDidLoad()
         buildUI()
+        installAppearanceObserver()
         applyViewMode()
         applyAppearanceSettings()
         navigate(to: currentURL, addToHistory: false)
@@ -1415,6 +1419,29 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         }
         lastWallpaperSize = view.bounds.size
         updatePaneBackground()
+    }
+
+    /// 浅色 / 深色切换后，把 layer 上已解析好的语义色重新取一次
+    func refreshAppearanceSensitiveColors() {
+        let app = view.effectiveAppearance
+        headerView.layer?.backgroundColor = Theme.cgColor(NSColor.windowBackgroundColor, appearance: app)
+        navGroupView.layer?.backgroundColor = Theme.cgColor(
+            NSColor.quaternaryLabelColor.withAlphaComponent(0.20), appearance: app)
+        actionGroupView.layer?.backgroundColor = Theme.cgColor(
+            NSColor.quaternaryLabelColor.withAlphaComponent(0.20), appearance: app)
+        updatePaneBackground()
+        // setActive 在状态未变化时会提前返回，这里强制重刷一次边框
+        let active = isActivePane
+        isActivePane = !active
+        setActive(active)
+        tableView.reloadData()
+        collectionView.reloadData()
+    }
+
+    private func installAppearanceObserver() {
+        let observer = AppearanceObserverView(frame: .zero)
+        observer.onChange = { [weak self] in self?.refreshAppearanceSensitiveColors() }
+        view.addSubview(observer)
     }
 
     /// 由整窗壁纸状态决定窗格是否透明：透明后窗格的图标/文件列表区域直接显示底层壁纸
@@ -2252,8 +2279,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         let isApp = originalExtension.lowercased() == "app"
         let hidesExtension = isApp
             || (!originalExtension.isEmpty && AppSettings.hideKnownExtensions
-                && (FileIconResolver.hasRule(for: originalExtension)
-                    || FileIconCatalog.hidesExtension(originalExtension)))
+                && FileItem.hideableExtensions.contains(originalExtension.lowercased()))
         if isApp {
             if (name as NSString).pathExtension.lowercased() != "app" { name += ".app" }
         } else if hidesExtension, !originalExtension.isEmpty,

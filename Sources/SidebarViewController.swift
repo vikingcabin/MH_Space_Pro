@@ -204,6 +204,20 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         root.layer?.masksToBounds = true
         view = root
+        installAppearanceObserver()
+    }
+
+    /// 浅色 / 深色切换后重新解析 layer 上已解析好的语义色
+    func refreshAppearanceSensitiveColors() {
+        view.layer?.backgroundColor = Theme.cgColor(NSColor.windowBackgroundColor,
+                                                   appearance: view.effectiveAppearance)
+        tableView.reloadData()
+    }
+
+    private func installAppearanceObserver() {
+        let observer = AppearanceObserverView(frame: .zero)
+        observer.onChange = { [weak self] in self?.refreshAppearanceSensitiveColors() }
+        view.addSubview(observer)
     }
 
     /// 壁纸能透出的比例：前台 20%（=80% 不透明），退到后台 10%（=90% 不透明）

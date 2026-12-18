@@ -23,13 +23,15 @@ final class TooltipOverlay {
 
         let container = NSView()
         container.wantsLayer = true
-        container.layer?.backgroundColor = NSColor(calibratedWhite: 0.10, alpha: 0.92).cgColor
+        container.layer?.backgroundColor = Theme.cgColor(Theme.tooltipBackground(),
+                                                         appearance: container.effectiveAppearance)
         container.layer?.cornerRadius = 6
         container.layer?.borderWidth = 1
-        container.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.14).cgColor
+        container.layer?.borderColor = Theme.cgColor(Theme.tooltipBorder(),
+                                                     appearance: container.effectiveAppearance)
 
         label.font = NSFont.systemFont(ofSize: 12)
-        label.textColor = .white
+        label.textColor = Theme.tooltipText()
         label.isBezeled = false
         label.drawsBackground = false
         label.lineBreakMode = .byClipping

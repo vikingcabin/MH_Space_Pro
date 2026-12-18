@@ -785,8 +785,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 改名换包标识后的一次性数据搬运：设置、App 支持目录、NAS 钥匙串、旧登录项
         LegacyMigration.runIfNeeded()
-        // 全局深色外观，参考 QSpace Pro 的深色主题（菜单/弹窗/列表统一适配）
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        // 外观：默认深色（与原有观感一致），可在「外观」页改为浅色或跟随系统
+        Theme.applyAppearance()
         // 触发一次右键菜单迁移，确保新版本新增的菜单项对老用户可见
         _ = AppSettings.contextMenuItems
         buildMainMenu()
@@ -1294,7 +1294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             defer: false
         )
         window.title = "MH Space Pro"
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSApp.appearance
         window.titlebarAppearsTransparent = false
         window.isRestorable = false
         window.isReleasedWhenClosed = false
@@ -1648,7 +1648,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         tabs.addTabViewItem(appearanceTabItem())
         tabs.addTabViewItem(contextMenuTabItem())
         tabs.addTabViewItem(sevenZipTabItem())
-        tabs.addTabViewItem(iconsTabItem())
         window.contentView = tabs
 
         preferencesTabs = tabs
@@ -1665,14 +1664,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let view = ContextMenuSettingsView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
         let item = NSTabViewItem(identifier: "contextMenu")
         item.label = L("右键菜单")
-        item.view = view
-        return item
-    }
-
-    private func iconsTabItem() -> NSTabViewItem {
-        let view = IconSettingsView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
-        let item = NSTabViewItem(identifier: "fileIcons")
-        item.label = L("图标")
         item.view = view
         return item
     }
@@ -2203,15 +2194,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// 整页内容：全局壁纸卡片 → 窗格细项卡片（每个窗格一组）→ 文件间距卡片
     private func makeAppearanceContent() -> NSView {
         let paneCount = AppSettings.paneLayout.paneCount
+        let appearanceCardH: CGFloat = 96
         let globalCardH: CGFloat = 120
         let spacingCardH: CGFloat = 80
         let paneCardH = 38 + CGFloat(paneCount) * Self.paneBlockHeight
             + CGFloat(paneCount - 1) * Self.paneBlockGap + 12
-        let totalH = 16 + globalCardH + 12 + paneCardH + 12 + spacingCardH + 16
+        let totalH = 16 + appearanceCardH + 12 + globalCardH + 12 + paneCardH + 12 + spacingCardH + 16
 
         let content = FlippedDocumentView(frame: NSRect(x: 0, y: 0, width: 560, height: totalH))
 
         var top: CGFloat = 16
+        content.addSubview(makeAppearanceModeCard(top: top, height: appearanceCardH))
+        top += appearanceCardH + 12
         content.addSubview(makeGlobalWallpaperCard(top: top, height: globalCardH))
         top += globalCardH + 12
         content.addSubview(makePaneCard(top: top, height: paneCardH, paneCount: paneCount))
@@ -2220,6 +2214,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
         refreshAppearanceValues()
         return content
+    }
+
+    /// 界面外观卡片：跟随系统 / 浅色 / 深色（勾选跟随系统时，浅色与深色置灰不可选）
+    private func makeAppearanceModeCard(top: CGFloat, height: CGFloat) -> NSView {
+        let card = FlippedSettingCardView(frame: NSRect(x: 16, y: top, width: 512, height: height))
+
+        let title = makeLabel(L("界面外观"), frame: NSRect(x: 18, y: 12, width: 90, height: 20))
+        title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        card.addSubview(title)
+
+        let follow = NSButton(checkboxWithTitle: L("跟随系统"),
+                              target: self, action: #selector(toggleFollowSystemAppearance(_:)))
+        follow.frame = NSRect(x: 100, y: 10, width: 180, height: 22)
+        follow.state = AppSettings.followSystemAppearance ? .on : .off
+        follow.tag = 2000
+        card.addSubview(follow)
+
+        let following = AppSettings.followSystemAppearance
+        let light = NSButton(radioButtonWithTitle: L("浅色"),
+                             target: self, action: #selector(chooseLightAppearance(_:)))
+        light.frame = NSRect(x: 100, y: 44, width: 90, height: 22)
+        light.tag = 2001
+        light.isEnabled = !following
+        light.state = (!following && !AppSettings.prefersDarkAppearance) ? .on : .off
+        card.addSubview(light)
+
+        let dark = NSButton(radioButtonWithTitle: L("深色"),
+                            target: self, action: #selector(chooseDarkAppearance(_:)))
+        dark.frame = NSRect(x: 200, y: 44, width: 90, height: 22)
+        dark.tag = 2002
+        dark.isEnabled = !following
+        dark.state = (!following && AppSettings.prefersDarkAppearance) ? .on : .off
+        card.addSubview(dark)
+
+        let hint = makeLabel(L("勾选跟随系统后，界面随 macOS 浅色/深色自动切换，下面两项不可选。"),
+                             frame: NSRect(x: 100, y: 70, width: 394, height: 18))
+        hint.font = NSFont.systemFont(ofSize: 11)
+        hint.textColor = .tertiaryLabelColor
+        card.addSubview(hint)
+
+        refreshAppearanceModeControls()
+        return card
+    }
+
+    /// 同步三态控件的选中与可用状态
+    private func refreshAppearanceModeControls() {
+        guard preferencesDocumentView != nil else { return }
+        let follow = taggedView(2000) as? NSButton
+        let light = taggedView(2001) as? NSButton
+        let dark = taggedView(2002) as? NSButton
+        let following = AppSettings.followSystemAppearance
+        follow?.state = following ? .on : .off
+        light?.isEnabled = !following
+        dark?.isEnabled = !following
+        light?.state = (!following && !AppSettings.prefersDarkAppearance) ? .on : .off
+        dark?.state = (!following && AppSettings.prefersDarkAppearance) ? .on : .off
+    }
+
+    @objc private func toggleFollowSystemAppearance(_ sender: NSButton) {
+        AppSettings.followSystemAppearance = sender.state == .on
+        applyAppearanceSelection()
+    }
+
+    @objc private func chooseLightAppearance(_ sender: NSButton) {
+        AppSettings.prefersDarkAppearance = false
+        applyAppearanceSelection()
+    }
+
+    @objc private func chooseDarkAppearance(_ sender: NSButton) {
+        AppSettings.prefersDarkAppearance = true
+        applyAppearanceSelection()
+    }
+
+    /// 立即生效，不需要重启
+    private func applyAppearanceSelection() {
+        Theme.applyAppearance()
+        refreshAppearanceModeControls()
+        notifyAppearanceChanged()
     }
 
     /// 全局壁纸卡片：作为未单独设置壁纸的窗格的兜底
@@ -2452,14 +2524,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
     }
 
-    /// 壁纸在设置里的显示名：内置图给出中文名，其它显示文件名
+    /// 壁纸在设置里的显示名：未设置时显示“未设置”，其它显示文件名
     private func wallpaperDisplayName(_ path: String?) -> String {
         guard let path else { return L("未设置") }
-        if path == AppSettings.bundledWallpaperPath { return L("内置星空（默认）") }
         return URL(fileURLWithPath: path).lastPathComponent
     }
 
     private func updatePreferenceLabels() {
+        refreshAppearanceModeControls()
         guard preferencesDocumentView != nil else { return }
         // 窗格数量随布局变化，按最大数量刷新；不存在的控件自然被忽略
         for index in 0..<PaneLayout.maxPanes {
