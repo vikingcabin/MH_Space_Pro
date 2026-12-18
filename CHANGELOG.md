@@ -18,8 +18,9 @@
 - **Dock 右键「退出」无法退出应用**（只能 ⌥ 强制退出）。原因：`applicationShouldTerminate(_:)` 以前把用户主动退出改写成「隐藏到后台」，以保留全局截图热键；结果在 Dock 里点退出毫无反馈。现在**用户主动退出（Dock 退出、`⌘Q`、菜单「退出」、AppleScript quit）一律真正结束进程**；只关闭窗口时仍然隐藏到后台，截图热键继续可用。
 - 应用菜单缺少标准 `⌘Q`：此前按下没有任何反应。现在补上「退出 MH Space Pro」（`⌘Q`），状态栏菜单里的「彻底退出」也统一改名为「退出 MH Space Pro」。
 - **App 图标在 Finder / Dock 中显示为空白通用图标**。
-- `Info.plist` 的 `LSMinimumSystemVersion` 由 `12.0` 更正为 `18.0`：与二进制实际的 `minos = 18.0` 对齐，避免系统给出误导性的兼容提示。
-- 首个 DMG 发行版发布到 GitHub Releases（`v1.2.2`，资产 `MH_Space_Pro-1.2.2-macos-arm64.dmg`），`release-dmg.sh` 的说明模板改为通用内容并固定标注「仅 Apple Silicon / 最低 macOS 18.0」，打包时同时在 `dist/` 与 `build/` 各留一份 DMG。
+- 系统要求描述更正：此前发布说明里写的「最低系统版本」是一个**并不存在的 macOS 大版本号**（macOS 只有 15 / 26 / 27）。该数值其实来自 `swiftc` 未显式指定部署目标时的默认值，我未加核实就当成了真实系统版本，属于错误，已更正为 macOS 26.0。
+- 现在 `build.sh` 显式传入 `-target arm64-apple-macosx26.0`，二进制 `minos` 与 `Info.plist` 的 `LSMinimumSystemVersion` 统一为 **26.0**；以 26.0 为部署目标编译无任何 availability 报错，说明代码没有使用比 26 更新的 API。
+- 首个 DMG 发行版发布到 GitHub Releases（`v1.2.2`，资产 `MH_Space_Pro-1.2.2-macos-arm64.dmg`），`release-dmg.sh` 的说明模板改为通用内容并固定标注「仅 Apple Silicon / 最低 macOS 26.0」，打包时同时在 `dist/` 与 `build/` 各留一份 DMG。
 排查结果：包内 `Assets/MH Space Pro.icns` 有效（1024×1024，`CFBundleIconFile` 指向正确），用 `lsregister -f` 重新注册后 `NSWorkspace.icon(forFile:)` 能取到紫色 MH 图标 —— 属于反复重建同一路径后 LaunchServices / Finder 的图标缓存未刷新。`build.sh` 现在收尾会 `touch` 包体并执行 `lsregister -f`，此后重建不再出现该现象。
 
 ## [1.2.1] — 2025-12-18
