@@ -4,10 +4,10 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-# 可传入版本号覆盖默认值：./release-dmg.sh 1.5.6
-VERSION="${1:-1.5.7}"
+# 可传入版本号覆盖默认值：./release-dmg.sh 1.0.1
+VERSION="${1:-1.0}"
 TAG="v${VERSION}"
-REPO="vikingcabin/MHSpace"
+REPO="vikingcabin/MH_Space_Pro"
 APP="build/MH Space Pro.app"
 DMG="dist/MH_Space_Pro-${VERSION}-macos-arm64.dmg"
 STAGE="$(mktemp -d)/stage"

@@ -264,11 +264,6 @@ enum AppSettings {
     private static let contextMenuMigratedSortKey = "qspacelite.contextMenuMigratedSort"
     private static let sevenZipFormatKey = "qspacelite.sevenZipFormat"
     private static let sevenZipLevelKey = "qspacelite.sevenZipLevel"
-    private static let mousecapeThemePathKey = "qspacelite.mousecapeThemePath"
-    private static let mousecapeAutoApplyKey = "qspacelite.mousecapeAutoApply"
-    private static let mousecapeVNCStaticKey = "qspacelite.mousecapeVNCStatic"
-    private static let mousecapeDefaultAdoptedKey = "qspacelite.mousecapeDefaultAdopted"
-    private static let mousecapeThemeChosenKey = "qspacelite.mousecapeThemeChosen"
     private static let fileIconOverridesKey = "qspacelite.fileIconOverrides"
     private static let customIconExtensionsKey = "qspacelite.customIconExtensions"
     private static let nasMountsKey = "qspacelite.nasMounts"
@@ -778,56 +773,6 @@ enum AppSettings {
 
     static func resetContextMenuItems() {
         defaults.removeObject(forKey: contextMenuItemsKey)
-    }
-
-    // MARK: - 光标主题（Mousecape）设置
-
-    /// 上次应用的 .cape 主题路径；移除主题或恢复系统默认时清空
-    static var mousecapeThemePath: String? {
-        get {
-            let value = defaults.string(forKey: mousecapeThemePathKey) ?? ""
-            return value.isEmpty ? nil : value
-        }
-        set {
-            if let path = newValue, !path.isEmpty {
-                defaults.set(path, forKey: mousecapeThemePathKey)
-            } else {
-                defaults.removeObject(forKey: mousecapeThemePathKey)
-            }
-        }
-    }
-
-    /// 首次启动是否已经套用过内置默认主题（Blau）。
-    /// 每个安装只发生一次：写过这个标记后，后续启动只按用户自己的选择走。
-    static var mousecapeDefaultAdopted: Bool {
-        get { defaults.bool(forKey: mousecapeDefaultAdoptedKey) }
-        set { defaults.set(newValue, forKey: mousecapeDefaultAdoptedKey) }
-    }
-
-    /// 用户是否自己做过选择（应用过某个主题 / 主动恢复系统默认 / 删掉了正在用的主题）。
-    /// 为 true 时启动绝不会再用内置 Blau 覆盖用户的选择。
-    static var mousecapeThemeChosen: Bool {
-        get { defaults.bool(forKey: mousecapeThemeChosenKey) }
-        set { defaults.set(newValue, forKey: mousecapeThemeChosenKey) }
-    }
-
-    /// 启动时自动重新应用上次主题（应对应用光标在重启/注销后失效）。
-    /// 默认开启：应用主题即视为希望长期固定，用户不必再手动勾选。
-    static var mousecapeAutoApply: Bool {
-        get {
-            guard defaults.object(forKey: mousecapeAutoApplyKey) != nil else { return true }
-            return defaults.bool(forKey: mousecapeAutoApplyKey)
-        }
-        set { defaults.set(newValue, forKey: mousecapeAutoApplyKey) }
-    }
-
-    /// VNC / 远程桌面兼容：把所有光标压成单帧静态图（只取首帧）。
-    static var mousecapeVNCStatic: Bool {
-        get {
-            guard defaults.object(forKey: mousecapeVNCStaticKey) != nil else { return false }
-            return defaults.bool(forKey: mousecapeVNCStaticKey)
-        }
-        set { defaults.set(newValue, forKey: mousecapeVNCStaticKey) }
     }
 
     // MARK: - 7-ZIP 设置

@@ -793,10 +793,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         _ = createWindow()
         // 登录项自启：完全隐藏到后台（Dock 最小化区不留窗口缩略图），不抢前台焦点。
         // 手动打开则正常置前。
-        // 光标主题：先于隐藏/置前执行——需要有效的 CGS/WindowServer 连接才能注册光标。
-        // 若先 NSApp.hide(nil) 再应用，后台启动时光标注册可能落到尚不活跃的连接上而静默失败。
-        MousecapeThemes.autoApplyIfNeeded()
-
         let launchedInBackground = CommandLine.arguments.contains("--launch-background")
         if launchedInBackground {
             hideToBackground()
@@ -1609,13 +1605,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             title: "MH Space Pro",
             message: """
             一个 Mac 上轻量级别的多窗口文件管理器。
-            集成了截图、7-ZIP 与光标主题功能。
+            集成了截图与 7-ZIP 功能。
             版本 \(Self.appVersion)
 
             使用的第三方项目代码 / 参考：
-            · Mousecape — Alex Zielenski（BSD 风格许可，含个人非商业限制）
             · 7-Zip / LZMA SDK — Igor Pavlov（LGPL-2.1+）
-            · Mousecape-swiftUI — sdmj76（仅界面形态参考，未复制源码）
             """
         )
     }
@@ -1655,7 +1649,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         tabs.addTabViewItem(contextMenuTabItem())
         tabs.addTabViewItem(sevenZipTabItem())
         tabs.addTabViewItem(iconsTabItem())
-        tabs.addTabViewItem(mousecapeTabItem())
         window.contentView = tabs
 
         preferencesTabs = tabs
@@ -1680,14 +1673,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let view = IconSettingsView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
         let item = NSTabViewItem(identifier: "fileIcons")
         item.label = L("图标")
-        item.view = view
-        return item
-    }
-
-    private func mousecapeTabItem() -> NSTabViewItem {
-        let view = MousecapeSettingsView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
-        let item = NSTabViewItem(identifier: "mousecape")
-        item.label = L("光标")
         item.view = view
         return item
     }
