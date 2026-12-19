@@ -8,6 +8,10 @@ protocol PaneDelegate: AnyObject {
     func pane(_ pane: PaneViewController, openInOtherPane url: URL)
     /// 用独立的单窗口打开某个目录（关掉该窗口不影响主程序）
     func pane(_ pane: PaneViewController, openInNewWindow url: URL)
+    /// 「移动到相邻窗格」的菜单描述（按布局决定标题与二级菜单）；单窗格返回 nil
+    func paneMoveMenu(for pane: PaneViewController) -> PaneMoveMenuItem?
+    /// 把项目移动到指定窗格
+    func pane(_ pane: PaneViewController, moveItems urls: [URL], toPane index: Int)
 }
 
 extension FileClipboard {
@@ -2661,6 +2665,10 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
                 add(L("复制"), #selector(copySelected), "c", enabled: hasSelection)
             case .paste:
                 add(L("粘贴到此处"), #selector(pasteHere), "v")
+            case .moveToPane:
+                if let item = moveToPaneMenuItem(hasSelection: hasSelection) {
+                    menu.addItem(item)
+                }
             case .trash:
                 // 无废纸篓的卷（NAS / U 盘等）不显示「移到废纸篓」，避免出现无法完成的菜单项
                 guard hasSelection, urls.allSatisfy({ FileOperations.supportsTrash(at: $0) }) else { break }
@@ -2685,6 +2693,46 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
         sanitizeSeparators(in: menu)
         return menu
+    }
+
+    // MARK: - 移动到相邻窗格
+
+    /// 「移动到相邻窗格」菜单项：标题与二级菜单按当前布局决定（单窗格布局没有这一项）
+    private func moveToPaneMenuItem(hasSelection: Bool) -> NSMenuItem? {
+        guard let spec = delegate?.paneMoveMenu(for: self) else { return nil }
+        let item = NSMenuItem(title: spec.title, action: nil, keyEquivalent: "")
+        if spec.targets.count == 1, let only = spec.targets.first {
+            item.target = self
+            item.action = #selector(moveSelectedToPane(_:))
+            item.representedObject = only.paneIndex
+            item.isEnabled = hasSelection && only.enabled
+        } else {
+            let submenu = NSMenu()
+            for target in spec.targets {
+                let subItem = NSMenuItem(title: target.title,
+                                         action: #selector(moveSelectedToPane(_:)),
+                                         keyEquivalent: "")
+                subItem.target = self
+                subItem.representedObject = target.paneIndex
+                subItem.isEnabled = hasSelection && target.enabled
+                submenu.addItem(subItem)
+            }
+            item.submenu = submenu
+            item.isEnabled = hasSelection && spec.targets.contains { $0.enabled }
+        }
+        return item
+    }
+
+    @objc private func moveSelectedToPane(_ sender: NSMenuItem) {
+        guard let index = sender.representedObject as? Int else { return }
+        let urls = selectedURLs()
+        guard !urls.isEmpty else { return }
+        delegate?.pane(self, moveItems: urls, toPane: index)
+    }
+
+    /// 在状态栏左侧显示一句提示（移动完成后由主窗口调用）
+    func flashStatus(_ text: String) {
+        statusLabel.stringValue = text
     }
 
     // MARK: - 7-Zip 右键菜单

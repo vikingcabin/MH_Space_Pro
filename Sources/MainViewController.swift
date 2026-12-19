@@ -478,6 +478,53 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         onOpenInNewWindow?(url)
     }
 
+    /// 「移动到相邻窗格」的菜单：标题与目标由布局决定，目标窗格目录与源目录相同时置灰
+    func paneMoveMenu(for pane: PaneViewController) -> PaneMoveMenuItem? {
+        guard let geometry = PaneMoveGeometry.spec(layout: currentLayout, paneIndex: pane.index) else {
+            return nil
+        }
+        let targets: [PaneMoveTarget] = geometry.targets.compactMap { entry in
+            guard panes.indices.contains(entry.index) else { return nil }
+            let target = panes[entry.index]
+            let sameDirectory = target.currentURL.standardizedFileURL == pane.currentURL.standardizedFileURL
+            return PaneMoveTarget(paneIndex: entry.index,
+                                  title: entry.title,
+                                  enabled: target !== pane && !sameDirectory)
+        }
+        guard !targets.isEmpty else { return nil }
+        return PaneMoveMenuItem(title: geometry.title, targets: targets)
+    }
+
+    /// 把项目移动到指定窗格（剪切语义：复制校验通过后才删源文件）
+    func pane(_ pane: PaneViewController, moveItems urls: [URL], toPane index: Int) {
+        guard panes.indices.contains(index), panes[index] !== pane else { return }
+        let target = panes[index]
+        let destination = target.currentURL
+        let result = PaneMoveEngine.move(urls, into: destination, window: pane.view.window)
+
+        pane.refresh()
+        target.refresh()
+
+        if !result.failures.isEmpty {
+            Dialog.alert(title: L("移动失败"), message: result.failures.joined(separator: "\n"),
+                         window: pane.view.window)
+        }
+
+        var parts: [String] = []
+        if result.movedCount > 0 {
+            parts.append(L("已移动 \(result.movedCount) 个项目到“\(destination.lastPathComponent)”"))
+        }
+        if !result.skipped.isEmpty {
+            parts.append(L("跳过 \(result.skipped.count) 个同名项目"))
+        }
+        if result.cancelled {
+            parts.append(result.movedCount > 0 ? L("移动未全部完成，剩余源文件已保留")
+                                               : L("已取消移动，源文件保持原样"))
+        }
+        if parts.isEmpty { parts.append(L("没有需要移动的项目")) }
+        pane.flashStatus(parts.joined(separator: L("；")))
+    }
+
     func sidebar(_ sidebar: SidebarViewController, didSelect url: URL) {
         activePane.navigate(to: url)
         activePane.activate()

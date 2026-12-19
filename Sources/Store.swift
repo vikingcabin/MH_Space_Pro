@@ -111,6 +111,8 @@ enum ContextMenuItemID: String, CaseIterable {
     case cut
     case copy
     case paste
+    /// 移动到相邻窗格（标题与二级菜单随窗格布局变化）
+    case moveToPane
     // 以下两个分隔符沿用旧的 rawValue，分别位于「粘贴」之后和「直接删除」之后
     case separatorAfterHash
     case trash
@@ -149,6 +151,7 @@ enum ContextMenuItemID: String, CaseIterable {
         case .cut: return L("剪切")
         case .copy: return L("复制")
         case .paste: return L("粘贴到此处")
+        case .moveToPane: return L("移动到相邻窗格")
         case .trash: return L("移到废纸篓")
         case .copyPath: return L("拷贝路径")
         case .revealInFinder: return L("在访达中显示")
@@ -263,6 +266,7 @@ enum AppSettings {
     private static let contextMenuMigratedKey = "qspacelite.contextMenuMigratedNewWindow"
     private static let contextMenuMigratedSevenZipKey = "qspacelite.contextMenuMigratedSevenZip"
     private static let contextMenuMigratedSortKey = "qspacelite.contextMenuMigratedSort"
+    private static let contextMenuMigratedMovePaneKey = "qspacelite.contextMenuMigratedMovePane"
     private static let sevenZipFormatKey = "qspacelite.sevenZipFormat"
     private static let sevenZipLevelKey = "qspacelite.sevenZipLevel"
     private static let nasMountsKey = "qspacelite.nasMounts"
@@ -776,7 +780,7 @@ enum AppSettings {
     /// 注意：分隔符只关心位置，rawValue 沿用旧值以兼容用户已保存的设置。
     static var defaultContextMenuItems: [ContextMenuItemID] {
         [.open, .openAlways, .openInNewWindow, .separatorAfterOpen,
-         .rename, .cut, .copy, .paste, .separatorAfterHash,
+         .rename, .cut, .copy, .paste, .moveToPane, .separatorAfterHash,
          .trash, .deletePermanently, .openInTerminal, .sevenZip, .separatorAfterRename,
          .newFolder, .showInfo, .refresh, .sort]
     }
@@ -813,6 +817,15 @@ enum AppSettings {
                     defaults.set(items.map(\.rawValue), forKey: contextMenuItemsKey)
                 }
                 defaults.set(true, forKey: contextMenuMigratedSortKey)
+            }
+            // 一次性迁移：新增「移动到相邻窗格」，老配置补到「粘贴到此处」之后（默认启用）
+            if !defaults.bool(forKey: contextMenuMigratedMovePaneKey) {
+                if !items.contains(.moveToPane) {
+                    let anchor = items.firstIndex(of: .paste) ?? items.firstIndex(of: .copy)
+                    items.insert(.moveToPane, at: (anchor.map { $0 + 1 }) ?? items.count)
+                    defaults.set(items.map(\.rawValue), forKey: contextMenuItemsKey)
+                }
+                defaults.set(true, forKey: contextMenuMigratedMovePaneKey)
             }
             return items
         }
