@@ -1568,7 +1568,10 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         }
         let titleLeft = navGroupView.frame.maxX + 8
         let titleRight = actionGroupView.frame.minX - 8 - (searchField.isHidden ? 0 : searchField.frame.width + 6)
-        titleLabel.frame = NSRect(x: titleLeft, y: 4,
+        // 路径文字在白框里视觉偏上：13 pt 系统字体的墨迹（大写字母与汉字）比行框中线高约 4 pt，
+        // 行框虽然按 26 pt 居中，看起来仍压在上半部分。这里把文字行整体下移 4 pt，
+        // 让字形的实际墨迹落在白框的垂直中线上（框高 34 pt，中心 17 pt）。
+        titleLabel.frame = NSRect(x: titleLeft, y: 0,
                                   width: max(40, titleRight - titleLeft), height: 26)
         pathCopyButton.frame = titleLabel.frame
     }
