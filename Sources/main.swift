@@ -1325,7 +1325,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.delegate = self
         window.contentViewController = controller
         window.minSize = isStandalone ? NSSize(width: 620, height: 420) : NSSize(width: 900, height: 520)
-        window.center()
+        if isStandalone {
+            window.center()
+        } else if let screen = NSScreen.main {
+            // 主窗口默认铺满屏幕的「可用区域」：菜单栏与 Dock 都照常显示，
+            // 只是窗口占满两者之间剩下的空间（即 Finder 里绿色按钮的「缩放」效果，不是全屏模式）。
+            window.setFrame(screen.visibleFrame, display: true)
+        } else {
+            window.center()
+        }
 
         if isStandalone {
             window.identifier = NSUserInterfaceItemIdentifier("MH_Space_ProStandalone")
