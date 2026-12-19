@@ -259,9 +259,11 @@ final class ContextMenuSettingsView: NSView, NSTableViewDataSource, NSTableViewD
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func buildUI() {
-        addSubview(SettingCardView(frame: NSRect(x: 8, y: 60, width: 528, height: 436)))
+        addSubview(SettingCardView(frame: NSRect(x: 8, y: 60, width: 528, height: 414)))
         let hint = NSTextField(labelWithString: L("将右侧功能添加到左侧即可出现在右键菜单中；拖动左侧列表可调整顺序，移除后右键菜单中不再显示。"))
-        hint.frame = NSRect(x: 32, y: 478, width: 500, height: 32)
+        // 说明文字整体落在卡片上方的留白里：左边缘与卡片内标题对齐，右边缘收在卡片内边距内，
+        // 不与卡片边框交叠（此前文字压在卡片顶边上，看起来像错位）
+        hint.frame = NSRect(x: 32, y: 480, width: 480, height: 30)
         hint.font = NSFont.systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
         hint.lineBreakMode = .byWordWrapping
@@ -875,6 +877,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             guard let self = self else { return event }
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
+            // ⌘+ / ⌘= 放大、⌘- 缩小、⌘0 复原。
+            // 不带 shift 的三个键由菜单项（显示 → 放大界面/缩小界面/实际大小）处理；
+            // 带 shift 的 ⌘+ 菜单 keyEquivalent 匹配不到，这里单独兜住，避免重复触发。
+            if flags.contains(.command), !flags.contains(.option), !flags.contains(.control),
+               (event.keyCode == 24 && flags.contains(.shift))
+                   || (event.charactersIgnoringModifiers ?? "") == "+" {
+                self.zoomInUI()
+                return nil
+            }
+
             let controller = self.currentController()
             // 焦点是否落在「文件浏览器」区域（白名单）。所有会改写文件/导航的快捷键都要求它为真。
             // 任何输入框、字段编辑器、弹窗（批量重命名/偏好设置）聚焦时一律为 false，
@@ -1443,6 +1455,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         add(L("递增排序"), #selector(sortAscendingOrder), "", to: menu)
         add(L("递减排序"), #selector(sortDescendingOrder), "", to: menu)
         menu.addItem(.separator())
+        add(L("放大界面"), #selector(zoomInUI), "=", to: menu)
+        add(L("缩小界面"), #selector(zoomOutUI), "-", to: menu)
+        add(L("实际大小"), #selector(zoomResetUI), "0", to: menu)
+        menu.addItem(.separator())
         add(L("显示/隐藏侧边栏"), #selector(toggleSidebar), "s", to: menu, modifiers: [.command, .option])
         add(L("显示简介"), #selector(showInfo), "i", to: menu, modifiers: [.command])
         menu.addItem(.separator())
@@ -1577,6 +1593,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func goUp() { currentController().goUp() }
     @objc func refresh() { currentController().refresh() }
     @objc func toggleHiddenFiles() { currentController().toggleHiddenFiles() }
+
+    // MARK: - ⌘+ / ⌘- 界面缩放
+
+    /// 放大：字号、图标、侧边栏行高同步变大，倍数持久化，下次启动沿用
+    @objc func zoomInUI() { applyUIScaleDelta(AppSettings.uiScaleStep) }
+    /// 缩小
+    @objc func zoomOutUI() { applyUIScaleDelta(-AppSettings.uiScaleStep) }
+    /// ⌘0：回到 100%
+    @objc func zoomResetUI() {
+        AppSettings.setUIScale(1.0)
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
+    }
+
+    private func applyUIScaleDelta(_ delta: CGFloat) {
+        let current = AppSettings.uiScale
+        let next = current + delta
+        // 已经顶到上下限时不再刷新界面，避免无意义的整窗重排
+        guard abs(next - current) > 0.001 else { return }
+        AppSettings.setUIScale(next)
+        NotificationCenter.default.post(name: .mhSpaceProAppearanceChanged, object: nil)
+    }
     @objc func focusSearch() { currentController().focusSearch() }
     @objc func toggleSidebar() { currentController().toggleSidebar() }
     @objc func sortByName() { currentController().sortByName() }

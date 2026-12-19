@@ -243,6 +243,7 @@ enum AppSettings {
     private static let sortsKey = "qspacelite.sortKeys"
     private static let iconSizesKey = "qspacelite.iconSizes"
     private static let textSizesKey = "qspacelite.textSizes"
+    private static let uiScaleKey = "mhspace.uiScale"
     private static let fileSpacingKey = "qspacelite.fileSpacing"
     private static let iconResizeModifierKey = "qspacelite.iconResizeModifier"
     private static let screenshotShortcutKey = "qspacelite.screenshotShortcut"
@@ -527,6 +528,38 @@ enum AppSettings {
             drop = 0
         }
         return max(9, base - drop)
+    }
+
+    // MARK: - 界面缩放（⌘+ / ⌘- / ⌘0）
+
+    /// 全局界面缩放倍数：乘在窗格字号、图标大小和侧边栏字号/行高之上。
+    /// 偏好设置里保存的基础字号、图标大小不变，缩放是额外的倍数，两者相乘生效。
+    static let uiScaleRange: ClosedRange<CGFloat> = 0.75...1.75
+    static let uiScaleStep: CGFloat = 0.1
+
+    static var uiScale: CGFloat {
+        let stored = defaults.object(forKey: uiScaleKey) as? Double ?? 1.0
+        return min(uiScaleRange.upperBound, max(uiScaleRange.lowerBound, CGFloat(stored)))
+    }
+
+    static func setUIScale(_ scale: CGFloat) {
+        let clamped = min(uiScaleRange.upperBound, max(uiScaleRange.lowerBound, scale))
+        defaults.set(Double(clamped), forKey: uiScaleKey)
+    }
+
+    /// 窗格实际渲染用的字号（基础字号 × 缩放）
+    static func scaledTextSize(for index: Int) -> CGFloat {
+        max(9, textSize(for: index) * uiScale)
+    }
+
+    /// 窗格实际渲染用的图标大小（基础图标 × 缩放）
+    static func scaledIconSize(for index: Int) -> CGFloat {
+        max(28, min(320, iconSize(for: index) * uiScale))
+    }
+
+    /// 图标视图里文件名实际渲染用的字号（基础字号 × 缩放）
+    static func scaledIconTextSize(for index: Int) -> CGFloat {
+        max(8, iconTextSize(for: index) * uiScale)
     }
 
     /// 图标视图里“文件与文件之间”的间距（横向），默认 1.5pt（原 6pt 的四分之一）。

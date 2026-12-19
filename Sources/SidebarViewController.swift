@@ -121,25 +121,28 @@ private final class SidebarCellView: NSTableCellView {
     override func layout() {
         super.layout()
         let width = bounds.width
-        let iconX: CGFloat = isHeaderRow ? 8 : 14
-        let textX: CGFloat = isHeaderRow ? 28 : 34
-        imageView?.frame = NSRect(x: iconX, y: 3, width: 17, height: 17)
+        let scale = AppSettings.uiScale
+        let iconSize = 17 * scale
+        let iconX: CGFloat = (isHeaderRow ? 8 : 14) * scale
+        let textX: CGFloat = (isHeaderRow ? 28 : 34) * scale
+        let rowHeight = 24 * scale
+        imageView?.frame = NSRect(x: iconX, y: (rowHeight - iconSize) / 2, width: iconSize, height: iconSize)
         // 容量行统一预留推出按钮位置，使「/」与「外接空间」的柱状图左端对齐
         let trackWidth = showsCapacity ? SidebarMetrics.capacityTrackWidth : 0
         let reserve = SidebarMetrics.ejectReserve
         let rightInset: CGFloat = showsCapacity
             ? reserve + trackWidth
             : (showsEject ? reserve + 4 : 8)
-        textField?.frame = NSRect(x: textX, y: 3, width: max(40, width - textX - rightInset), height: 18)
+        textField?.frame = NSRect(x: textX, y: 3 * scale, width: max(40, width - textX - rightInset), height: 18 * scale)
         textField?.font = isHeaderRow
-            ? NSFont.systemFont(ofSize: 11, weight: .semibold)
-            : NSFont.systemFont(ofSize: 12)
+            ? NSFont.systemFont(ofSize: 11 * scale, weight: .semibold)
+            : NSFont.systemFont(ofSize: 12 * scale)
         textField?.textColor = isHeaderRow ? .secondaryLabelColor : .labelColor
-        ejectButton.frame = NSRect(x: max(0, width - reserve), y: 4,
-                                   width: reserve, height: 16)
+        ejectButton.frame = NSRect(x: max(0, width - reserve), y: 4 * scale,
+                                   width: reserve, height: 16 * scale)
         if showsCapacity {
             let trackX = max(textX, width - reserve - trackWidth)
-            let trackY: CGFloat = 5
+            let trackY: CGFloat = (24 * scale - SidebarMetrics.capacityTrackHeight) / 2
             capacityTrack.frame = NSRect(x: trackX, y: trackY,
                                          width: trackWidth, height: SidebarMetrics.capacityTrackHeight)
             capacityFill.frame = NSRect(x: 0, y: 0, width: usedFraction * trackWidth,
@@ -210,10 +213,20 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     /// 浅色 / 深色切换后重新解析 layer 上已解析好的语义色
     func refreshAppearanceSensitiveColors() {
         view.applyLayerBackground(NSColor.windowBackgroundColor)
+        applyUIScale()
+        view.needsDisplay = true
+    }
+
+    /// ⌘+ / ⌘- 改变界面缩放后，侧栏的行高、字号、图标跟着重排
+    func applyUIScale() {
+        titleLabel.font = NSFont.systemFont(ofSize: 14 * AppSettings.uiScale, weight: .semibold)
+        let scaledRowHeight = 24 * AppSettings.uiScale
+        if abs(tableView.rowHeight - scaledRowHeight) > 0.01 {
+            tableView.rowHeight = scaledRowHeight
+        }
         tableView.reloadData()
         tableView.headerView?.needsDisplay = true
         tableView.enclosingScrollView?.needsDisplay = true
-        view.needsDisplay = true
     }
 
     private func installAppearanceObserver() {
@@ -270,7 +283,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         )
 
         titleLabel.frame = NSRect(x: 14, y: 0, width: 200, height: 34)
-        titleLabel.font = NSFont.systemFont(ofSize: 14, weight: .semibold)
+        titleLabel.font = NSFont.systemFont(ofSize: 14 * AppSettings.uiScale, weight: .semibold)
         titleLabel.alignment = .left
         view.addSubview(titleLabel)
 
@@ -289,7 +302,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         // sourceList 样式自带一层随窗口前后台变化明暗的材质，
         // 会盖掉自绘的壁纸底色，所以让表格背景完全透明
         tableView.backgroundColor = .clear
-        tableView.rowHeight = 24
+        tableView.rowHeight = 24 * AppSettings.uiScale
         tableView.headerView = nil
         tableView.dataSource = self
         tableView.delegate = self
@@ -394,7 +407,12 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         guard let values = try? url.resourceValues(forKeys: [
             .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeTotalCapacityKey
         ]), let total = values.volumeTotalCapacity, total > 0 else { return nil }
-        let available = values.volumeAvailableCapacityForImportantUsage ?? Int64(values.volumeAvailableCapacity ?? 0)
+        // 外接盘（ExFAT / NTFS）、SMB 网络卷上 volumeAvailableCapacityForImportantUsage
+        // 会返回 0 而不是 nil，直接采信就会把可用空间显示成 0 G，
+        // 因此只有该值大于 0 时才用它，否则回落到普通的可用容量。
+        let importantUsage = values.volumeAvailableCapacityForImportantUsage ?? 0
+        let plainAvailable = Int64(values.volumeAvailableCapacity ?? 0)
+        let available = importantUsage > 0 ? importantUsage : plainAvailable
         func text(_ bytes: Int64) -> String {
             String(format: "%.0f G", Double(max(0, bytes)) / 1_000_000_000)
         }
