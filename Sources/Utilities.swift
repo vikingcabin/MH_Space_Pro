@@ -1730,7 +1730,8 @@ enum FileOperations {
     }
 
     /// 递归复制（文件/目录/符号链接），不依赖 FileManager.copyItem
-    private static func copyRobust(from src: URL, to dst: URL, state: CopyProgressState? = nil) throws {
+    /// 「移动到相邻窗格」也要用它（SMB 路径上 copyItem 会误报没有许可）
+    static func copyRobust(from src: URL, to dst: URL, state: CopyProgressState? = nil) throws {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: src.path, isDirectory: &isDir) else {
