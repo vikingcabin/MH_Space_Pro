@@ -582,7 +582,7 @@ final class IconCollectionViewItem: NSCollectionViewItem {
         selectionBackgroundView.layer?.cornerRadius = 6
 
         iconImageView.imageScaling = .scaleProportionallyUpOrDown
-        nameLabel.font = NSFont.systemFont(ofSize: AppSettings.iconTextSize(for: paneIndex))
+        nameLabel.font = NSFont.systemFont(ofSize: AppSettings.scaledIconTextSize(for: paneIndex))
         nameLabel.alignment = .center
         // 短名字只占一行，长名字最多四行，按字符折行
         nameLabel.lineBreakMode = .byWordWrapping
@@ -666,7 +666,7 @@ final class IconCollectionViewItem: NSCollectionViewItem {
 
     func configure(with item: FileItem, paneIndex: Int, cellWidth: CGFloat, iconSize: CGFloat) {
         self.paneIndex = paneIndex
-        let textSize = AppSettings.iconTextSize(for: paneIndex)
+        let textSize = AppSettings.scaledIconTextSize(for: paneIndex)
         let font = NSFont.systemFont(ofSize: textSize)
         nameLabel.font = font
         iconImageView.image = item.thumbnail ?? item.icon
@@ -1130,7 +1130,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             self.popUpContextMenu(self.contextMenu(onBlank: onBlank), at: screenPoint)
         }
         tableView.style = .plain
-        tableView.rowHeight = max(24, AppSettings.textSize(for: index) + 12)
+        tableView.rowHeight = max(24, AppSettings.scaledTextSize(for: index) + 12)
         tableView.usesAlternatingRowBackgroundColors = false
         tableView.backgroundColor = .clear
         tableView.allowsMultipleSelection = true
@@ -1241,13 +1241,23 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 文本域随单元格一起伸缩；左边距由是否显示图标决定，宽度按当前单元格实际宽度计算。
     private func layoutFileCellText(_ cell: NSTableCellView) {
-        let left: CGFloat = cell.imageView?.image == nil ? 6 : 26
+        // 列表视图的行高、字号、左侧图标一起跟着界面缩放走
+        let scale = AppSettings.uiScale
+        let iconSide = 18 * scale
+        if cell.imageView?.image != nil {
+            cell.imageView?.frame = NSRect(x: 4 * scale,
+                                           y: max(1, (cell.bounds.height - iconSide) / 2),
+                                           width: iconSide, height: iconSide)
+        }
+        let left: CGFloat = cell.imageView?.image == nil ? 6 * scale : 26 * scale
         let width = max(20, cell.bounds.width - left - 4)
-        cell.textField?.frame = NSRect(x: left, y: 3, width: width, height: max(18, cell.bounds.height - 6))
+        cell.textField?.font = NSFont.systemFont(ofSize: AppSettings.scaledTextSize(for: index))
+        cell.textField?.frame = NSRect(x: left, y: 3 * scale, width: width,
+                                       height: max(18 * scale, cell.bounds.height - 6))
     }
 
     /// 当前窗格实际使用的图标大小（取设置里的值）
-    private var currentIconSize: CGFloat { AppSettings.iconSize(for: index) }
+    private var currentIconSize: CGFloat { AppSettings.scaledIconSize(for: index) }
 
     /// 图标格子：宽度固定为「图标 + 少量文字边距」，剩余宽度按列间距均分铺满一行。
     /// 高度 = 图标 + 图标与文字间距 + 文件名行数（1~4）行高 + 上下留白。
@@ -1255,7 +1265,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     /// 所以名字短的那几行图标会更紧凑。
     private func iconCellSize(lines: Int = 1) -> NSSize {
         let iconSize = currentIconSize
-        let lineHeight = iconNameLineHeight(NSFont.systemFont(ofSize: AppSettings.iconTextSize(for: index)))
+        let lineHeight = iconNameLineHeight(NSFont.systemFont(ofSize: AppSettings.scaledIconTextSize(for: index)))
         let cellHeight = 4 + iconSize + 4 + (lineHeight * CGFloat(lines) + iconNameVerticalPadding) + 6
         return NSSize(width: iconCellWidth(iconSize: iconSize), height: cellHeight)
     }
@@ -1279,7 +1289,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             ?? iconGridColumnCount()
         let rowStart = item - item % columns
         let rowEnd = min(rowStart + columns, displayedItems.count)
-        let font = NSFont.systemFont(ofSize: AppSettings.iconTextSize(for: index))
+        let font = NSFont.systemFont(ofSize: AppSettings.scaledIconTextSize(for: index))
         let labelWidth = iconLabelWidth(cellWidth: cellWidth)
         var lines = 1
         for i in rowStart..<rowEnd {
@@ -1386,7 +1396,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             updateGridLayout(layout)
             layout.invalidateLayout()
         }
-        tableView.rowHeight = max(24, AppSettings.textSize(for: index) + 12)
+        tableView.rowHeight = max(24, AppSettings.scaledTextSize(for: index) + 12)
         // 显示名（后缀名可见性）随偏好变化，需重建 FileItem 才能生效；
         // 仅在偏好真的翻转时重建，避免每次外观调整（字号 / 壁纸）都重复构造。
         if lastHideKnownExtensions != AppSettings.hideKnownExtensions {
@@ -2190,7 +2200,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             return nil
         }
         let cell = attributes.frame
-        let font = NSFont.systemFont(ofSize: AppSettings.iconTextSize(for: index))
+        let font = NSFont.systemFont(ofSize: AppSettings.scaledIconTextSize(for: index))
         let name = text ?? displayedItems[itemIndex].displayName
         // NSCollectionView 使用翻转坐标：格子顶部 + 图标上内边距 + 图标高度 + 图标与名字间距
         let labelTop = cell.minY + IconCollectionViewItem.iconTopInset + currentIconSize
