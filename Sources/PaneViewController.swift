@@ -777,6 +777,11 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private let navGroupView = NSView()
     private var backButton = NSButton()
     private var forwardButton = NSButton()
+    /// 窗格自带的「后退 / 前进 / 刷新」：贴在当前窗格的路径栏左侧
+    private let paneNavGroupView = NSView()
+    private var paneBackButton = NSButton()
+    private var paneForwardButton = NSButton()
+    private var paneRefreshButton = NSButton()
     private let titleLabel = NSTextField(labelWithString: "")
     private let pathCopyButton = TooltipButton(frame: .zero)
     private let searchField = NSSearchField()
@@ -987,6 +992,19 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathCopyButton.action = #selector(copyPathFromTitle)
         pathCopyButton.tooltipText = L("点击复制当前目录绝对路径")
         toolbarView.addSubview(pathCopyButton)
+
+        // 窗格自己的「后退 / 前进 / 刷新」：紧挨着本窗格的路径栏，
+        // 不必把鼠标挪到窗口左上角那对全局箭头上
+        paneNavGroupView.wantsLayer = true
+        paneNavGroupView.layer?.cornerRadius = 7
+        headerView.addSubview(paneNavGroupView)
+
+        paneBackButton = makeToolbarButton(symbol: "chevron.left", toolTip: L("后退"), action: #selector(goBack))
+        paneForwardButton = makeToolbarButton(symbol: "chevron.right", toolTip: L("前进"), action: #selector(goForward))
+        paneRefreshButton = makeToolbarButton(symbol: "arrow.clockwise",
+                                              toolTip: L("刷新当前文件夹"),
+                                              action: #selector(refresh))
+        [paneBackButton, paneForwardButton, paneRefreshButton].forEach { paneNavGroupView.addSubview($0) }
 
         // 第二行：当前窗格路径面包屑
         pathBarView.wantsLayer = true
@@ -1436,7 +1454,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 浅色 / 深色切换后，把 layer 上已解析好的语义色重新取一次
     func refreshAppearanceSensitiveColors() {
-        headerView.applyLayerBackground(NSColor.windowBackgroundColor)
+        applyHeaderAppearance()
         navGroupView.applyLayerBackground(NSColor.quaternaryLabelColor, alpha: 0.20)
         actionGroupView.applyLayerBackground(NSColor.quaternaryLabelColor, alpha: 0.20)
         updatePaneBackground()
@@ -1492,7 +1510,16 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             updateWallpaper()
         }
         headerView.frame = NSRect(x: 0, y: h - 38, width: w, height: 38)
-        pathBarView.frame = NSRect(x: 8, y: 5, width: max(0, w - 16), height: 26)
+
+        // 头部从左到右：后退 / 前进 / 刷新 → 路径胶囊
+        let paneNavW: CGFloat = 82
+        paneNavGroupView.frame = NSRect(x: 8, y: 6, width: paneNavW, height: 26)
+        paneBackButton.frame = NSRect(x: 2, y: 0, width: 26, height: 26)
+        paneForwardButton.frame = NSRect(x: 28, y: 0, width: 26, height: 26)
+        paneRefreshButton.frame = NSRect(x: 54, y: 0, width: 26, height: 26)
+
+        let pathBarX = 8 + paneNavW + 6
+        pathBarView.frame = NSRect(x: pathBarX, y: 5, width: max(0, w - pathBarX - 8), height: 26)
 
         pathMenuButton.frame = NSRect(x: max(0, pathBarView.bounds.width - 28), y: 0, width: 24, height: 26)
         pathControl.frame = NSRect(x: 6, y: 0,
@@ -1759,6 +1786,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         backButton.isEnabled = canGoBack()
         forwardButton.isEnabled = canGoForward()
         upButton.isEnabled = currentURL.deletingLastPathComponent().path != currentURL.path
+        updatePaneNavButtons()
     }
 
     @objc private func pathControlClicked(_ sender: NSPathControl) {
@@ -1937,11 +1965,28 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         // 切换浅/深色后路径栏底色会停在旧外观（浅色下变成灰黑色条）。
         toolbarView.applyLayerBorder(active ? NSColor.controlAccentColor : NSColor.clear,
                                      alpha: active ? 0.55 : 1)
-        pathBarView.applyLayerBorder(active ? NSColor.controlAccentColor : NSColor.separatorColor,
-                                     alpha: active ? 0.85 : 1)
-        pathBarView.applyLayerBackground(NSColor.controlBackgroundColor,
-                                         alpha: active ? 0.70 : 0.45)
         titleLabel.textColor = active ? .labelColor : .secondaryLabelColor
+        applyHeaderAppearance()
+        updatePaneNavButtons()
+    }
+
+    /// 窗格头部底色：激活时铺参考图那种浅蓝条，路径胶囊浮在上面呈白色
+    private func applyHeaderAppearance() {
+        headerView.applyLayerBackground(isActivePane ? Theme.activePaneHeader() : NSColor.windowBackgroundColor)
+        pathBarView.applyLayerBorder(isActivePane ? NSColor.clear : NSColor.separatorColor)
+        pathBarView.applyLayerBackground(NSColor.controlBackgroundColor,
+                                         alpha: isActivePane ? 1.0 : 0.45)
+    }
+
+    /// 后退/前进按历史栈可用性置灰；刷新始终可点
+    private func updatePaneNavButtons() {
+        paneBackButton.isEnabled = canGoBack()
+        paneForwardButton.isEnabled = canGoForward()
+        paneRefreshButton.isEnabled = true
+        let enabledColor: NSColor = isActivePane ? .secondaryLabelColor : .tertiaryLabelColor
+        paneBackButton.contentTintColor = paneBackButton.isEnabled ? enabledColor : .quaternaryLabelColor
+        paneForwardButton.contentTintColor = paneForwardButton.isEnabled ? enabledColor : .quaternaryLabelColor
+        paneRefreshButton.contentTintColor = enabledColor
     }
 
     @objc func sortByName() { setSortKey(.name) }

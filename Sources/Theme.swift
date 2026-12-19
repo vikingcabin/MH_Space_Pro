@@ -69,9 +69,18 @@ enum Theme {
               appearance: appearance)
     }
 
+    /// 激活窗格的描边：目标观感等于参考图里的 #007CE7。
+    /// 直接写 #007CE7 抓屏会偏亮（读回 #0091EC），这里按实测偏差预先压暗一档。
     static func activePaneBorder(appearance: NSAppearance? = nil) -> NSColor {
-        color(dark: NSColor(srgbRed: 0.06, green: 0.26, blue: 0.28, alpha: 1.0),
-              light: NSColor(srgbRed: 0.09, green: 0.47, blue: 0.51, alpha: 1.0),
+        color(dark: NSColor(srgbRed: 0.24, green: 0.58, blue: 0.97, alpha: 1.0),
+              light: NSColor(srgbRed: 0.0, green: 0.404, blue: 0.888, alpha: 1.0),
+              appearance: appearance)
+    }
+
+    /// 激活窗格头部那条浅蓝底：目标观感等于参考图里的 #BFDFFF，同样按实测偏差压暗一档
+    static func activePaneHeader(appearance: NSAppearance? = nil) -> NSColor {
+        color(dark: NSColor(srgbRed: 0.10, green: 0.21, blue: 0.36, alpha: 1.0),
+              light: NSColor(srgbRed: 0.710, green: 0.851, blue: 1.0, alpha: 1.0),
               appearance: appearance)
     }
 
