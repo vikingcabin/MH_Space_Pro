@@ -245,7 +245,12 @@ Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最
 
 ## 第三方组件
 
-- **7-Zip 25.01 / LZMA SDK** — Igor Pavlov，LGPL-2.1+，见 `Vendor/7zip/`。
+- **7-Zip 25.01 / LZMA SDK** — Igor Pavlov，Copyright (C) 1999-2025，LGPL-2.1+（RAR 相关代码另受 unRAR license restriction 约束），见 `Vendor/7zip/`。
+  - `Vendor/7zip/LICENSE.txt`：许可证全文（官方原文）
+  - `Vendor/7zip/unRarLicense.txt`：unRAR 代码附加限制（官方原文）
+  - `Vendor/7zip/7z2501-src.tar.xz`：官方 25.01 源码包，满足 LGPL 的源码可获取要求
+  - `Vendor/7zip/README.md`：组件信息与合规说明
+  - 未修改 7-Zip 源码；`7zz` 作为独立可执行文件随包分发，由子进程调用，不与主程序链接。
 
 ## 已知限制
 
