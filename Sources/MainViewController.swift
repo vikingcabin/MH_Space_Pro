@@ -460,6 +460,8 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         view.window?.title = windowTitle()
         // 切换窗格时预览区跟着换到新窗格的选中项
         sidebar.showPreview(urls: pane.selectedURLs())
+        // 快速查看面板还开着的话收掉：焦点已经换到别的窗格，继续显示旧内容只会让人困惑
+        QuickLookPreviewController.shared.paneDidActivate(pane)
     }
 
     /// 只有激活窗格的选中变化才影响侧栏预览，别的窗格静默忽略，避免串台
@@ -609,6 +611,13 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
     func trashSelected() { activePane.trashSelected() }
     func trashSelectedWithoutConfirm() { activePane.trashSelectedItems(confirm: false) }
     func selectAll() { activePane.selectAllItems() }
+    /// 空格 / ⌘Y：用系统 QuickLook 预览当前激活窗格的选中项
+    func quickLook() {
+        if !QuickLookPreviewController.shared.toggle(from: activePane, in: view.window),
+           !QuickLookPreviewController.shared.isVisible {
+            activePane.showTransientStatus(L("没有可预览的项目"))
+        }
+    }
     func invertSelection() { activePane.invertSelection() }
     func toggleViewMode() { activePane.toggleViewMode() }
     func toggleHiddenFiles() { activePane.toggleHiddenFiles() }

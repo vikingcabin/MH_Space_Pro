@@ -240,6 +240,8 @@ enum AppSettings {
     private static let sidebarKey = "qspacelite.sidebarVisible"
     private static let sidebarCapacityModeKey = "qspacelite.sidebarCapacityMode"
     private static let previewPanelKey = "qspacelite.previewPanelExpanded"
+    private static let previewPanelEnabledKey = "qspacelite.previewPanelEnabled"
+    private static let previewPanelHeightKey = "qspacelite.previewPanelHeight"
     private static let languageKey = "qspacelite.language"
     private static let confirmTrashKey = "qspacelite.confirmTrash"
     private static let confirmDeleteKey = "qspacelite.confirmDelete"
@@ -425,6 +427,21 @@ enum AppSettings {
     static var previewPanelExpanded: Bool {
         get { defaults.object(forKey: previewPanelKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: previewPanelKey) }
+    }
+
+    /// 侧栏左下角迷你预览区是否整体显示（偏好设置里可关闭），默认显示
+    static var previewPanelEnabled: Bool {
+        get { defaults.object(forKey: previewPanelEnabledKey) as? Bool ?? true }
+        set {
+            defaults.set(newValue, forKey: previewPanelEnabledKey)
+            NotificationCenter.default.post(name: .mhSpaceProPreviewPanelChanged, object: nil)
+        }
+    }
+
+    /// 用户拖动调整后的预览区展开高度（按 100% 缩放记录的 pt），0 表示尚未调整、用默认高度
+    static var previewPanelHeight: CGFloat {
+        get { CGFloat(defaults.double(forKey: previewPanelHeightKey)) }
+        set { defaults.set(Double(newValue), forKey: previewPanelHeightKey) }
     }
 
     /// 侧边栏容量条显示剩余可用空间还是已使用空间，默认可用
@@ -874,6 +891,7 @@ extension Notification.Name {
     static let mhSpaceProAppearanceChanged = Notification.Name("mhspacepro.appearanceChanged")
     static let mhSpaceProCustomPathsChanged = Notification.Name("mhspacepro.customPathsChanged")
     static let mhSpaceProSidebarCapacityModeChanged = Notification.Name("mhspacepro.sidebarCapacityModeChanged")
+    static let mhSpaceProPreviewPanelChanged = Notification.Name("mhspacepro.previewPanelChanged")
     static let mhSpaceProShortcutChanged = Notification.Name("mhspacepro.shortcutChanged")
     static let mhSpaceProScreenshotSaved = Notification.Name("mhspacepro.screenshotSaved")
     static let mhSpaceProLayoutChanged = Notification.Name("mhspacepro.layoutChanged")
@@ -883,4 +901,6 @@ extension Notification.Name {
     static let mhSpaceProLanguageChanged = Notification.Name("mhspacepro.languageChanged")
     /// 窗格里的选中项发生变化（userInfo["urls"] 为 [URL]，object 为发出通知的窗格控制器）
     static let mhSpaceProSelectionChanged = Notification.Name("mhspacepro.selectionChanged")
+    /// 压缩密码库的锁定 / 解锁 / 内容变化（界面据此刷新）
+    static let mhSpaceProVaultStateChanged = Notification.Name("mhspacepro.vaultStateChanged")
 }

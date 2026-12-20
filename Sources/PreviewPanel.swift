@@ -77,7 +77,7 @@ final class FilePreviewLoader {
     private init() {}
 
     /// 读取指定文件；传入 nil 表示清空。
-    func load(url: URL?, scale: CGFloat, deliver: @escaping (PreviewSnapshot?) -> Void) {
+    func load(url: URL?, scale: CGFloat, pixels: Int, deliver: @escaping (PreviewSnapshot?) -> Void) {
         lock.lock()
         generation += 1
         let current = generation
@@ -94,7 +94,7 @@ final class FilePreviewLoader {
             // 轻微防抖：快速连点时前面几次根本不必真正读盘
             try? await Task.sleep(nanoseconds: 45_000_000)
             if Task.isCancelled { return }
-            let snapshot = self.build(url: url, scale: scale)
+            let snapshot = self.build(url: url, scale: scale, pixels: pixels)
             if Task.isCancelled { return }
             await MainActor.run {
                 guard self.isCurrent(current) else { return }
@@ -122,7 +122,7 @@ final class FilePreviewLoader {
 
     // MARK: - 读取
 
-    private func build(url: URL, scale: CGFloat) -> PreviewSnapshot {
+    private func build(url: URL, scale: CGFloat, pixels targetPixels: Int) -> PreviewSnapshot {
         let fm = FileManager.default
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
         let modified = values?.contentModificationDate ?? Date()
@@ -132,7 +132,7 @@ final class FilePreviewLoader {
         let name = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
         let sizeText = isDirectory ? "" : Self.byteText(size)
         let modifiedText = Self.dateText(modified)
-        let pixels = Int(360 * scale)
+        let pixels = max(64, targetPixels)
 
         if isDirectory {
             let count = (try? fm.contentsOfDirectory(atPath: url.path).count) ?? 0
@@ -158,11 +158,11 @@ final class FilePreviewLoader {
         case .image:
             return imageSnapshot(url, name: name, size: sizeText, modified: modifiedText, pixels: pixels, modified: modified)
         case .video:
-            return mediaSnapshot(url, name: name, size: size, sizeText: sizeText, modified: modifiedText, isVideo: true, scale: scale)
+            return mediaSnapshot(url, name: name, size: size, sizeText: sizeText, modified: modifiedText, isVideo: true, scale: scale, pixels: pixels)
         case .audio:
-            return mediaSnapshot(url, name: name, size: size, sizeText: sizeText, modified: modifiedText, isVideo: false, scale: scale)
+            return mediaSnapshot(url, name: name, size: size, sizeText: sizeText, modified: modifiedText, isVideo: false, scale: scale, pixels: pixels)
         case .pdf:
-            return pdfSnapshot(url, name: name, sizeText: sizeText, modified: modifiedText, scale: scale)
+            return pdfSnapshot(url, name: name, sizeText: sizeText, modified: modifiedText, scale: scale, pixels: pixels)
         case .archive:
             return archiveSnapshot(url, name: name, size: size, sizeText: sizeText, modified: modifiedText)
         case .text:
@@ -239,7 +239,7 @@ final class FilePreviewLoader {
     // MARK: 音视频
 
     private func mediaSnapshot(_ url: URL, name: String, size: Int64, sizeText: String,
-                               modified: String, isVideo: Bool, scale: CGFloat) -> PreviewSnapshot {
+                               modified: String, isVideo: Bool, scale: CGFloat, pixels: Int) -> PreviewSnapshot {
         let asset = AVURLAsset(url: url)
         let semaphore = DispatchSemaphore(value: 0)
         var durationSeconds: Double = 0
@@ -279,7 +279,7 @@ final class FilePreviewLoader {
             if isVideo, durationSeconds > 0 {
                 let generator = AVAssetImageGenerator(asset: asset)
                 generator.appliesPreferredTrackTransform = true
-                generator.maximumSize = CGSize(width: 480 * scale, height: 480 * scale)
+                generator.maximumSize = CGSize(width: CGFloat(pixels), height: CGFloat(pixels))
                 generator.requestedTimeToleranceBefore = CMTime(seconds: 0.6, preferredTimescale: 600)
                 generator.requestedTimeToleranceAfter = CMTime(seconds: 0.6, preferredTimescale: 600)
                 let time = CMTime(seconds: min(1.0, durationSeconds * 0.1), preferredTimescale: 600)
@@ -348,7 +348,7 @@ final class FilePreviewLoader {
 
     // MARK: PDF
 
-    private func pdfSnapshot(_ url: URL, name: String, sizeText: String, modified: String, scale: CGFloat) -> PreviewSnapshot {
+    private func pdfSnapshot(_ url: URL, name: String, sizeText: String, modified: String, scale: CGFloat, pixels: Int) -> PreviewSnapshot {
         guard let document = PDFDocument(url: url) else {
             return fallback(url: url, name: name, size: sizeText, modified: modified,
                             kind: "PDF", note: L("无法读取该 PDF"))
@@ -356,7 +356,7 @@ final class FilePreviewLoader {
         var thumbnail: NSImage?
         if let page = document.page(at: 0) {
             let box = page.bounds(for: .cropBox)
-            let target = CGSize(width: 480 * scale, height: 480 * scale)
+            let target = CGSize(width: CGFloat(pixels), height: CGFloat(pixels))
             let ratio = min(target.width / max(box.width, 1), target.height / max(box.height, 1))
             let thumbSize = CGSize(width: max(1, box.width * ratio), height: max(1, box.height * ratio))
             thumbnail = page.thumbnail(of: thumbSize, for: .cropBox)

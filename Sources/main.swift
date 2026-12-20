@@ -819,6 +819,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         SevenZipDockIcon.install()
         // NAS：启动后每 5 秒静默重连已配置的挂载点（成功失败都不提示）
         NASManager.shared.startKeepAlive()
+        // 压缩密码库：先按锁定态装载（只读明文区的昵称/备注），再装锁屏、睡眠、空闲计时监听
+        ArchivePasswordVault.shared.reload()
+        ArchivePasswordVault.shared.startMonitoring()
 
         // 系统关机/重启/注销时放行真正退出，避免「MH Space Pro 阻止了关机」。
         // willPowerOffNotification 覆盖关机与重启；注销走 currentEvent 判断（见下）。
@@ -890,6 +893,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             // 任何输入框、字段编辑器、弹窗（批量重命名/偏好设置）聚焦时一律为 false，
             // 事件交还系统 → 输入框能正常用 ⌘C/⌘V 复制粘贴文字。
             let inFileBrowser = self.isFileBrowserFocused()
+
+            // 空格：系统 QuickLook 快速查看（Finder 同款浮层）。
+            // 只在焦点确实落在文件列表、且没有在输入文字时接管：
+            // 地址栏 / 搜索框 / 重命名框里的空格必须照常输入，不能被预览抢走。
+            if event.keyCode == 49, flags.intersection([.command, .option, .control, .shift]).isEmpty {
+                if QuickLookPreviewController.shared.isVisible, !self.isEditingTextInput() {
+                    QuickLookPreviewController.shared.close(restoreFocus: true)
+                    return nil
+                }
+                if inFileBrowser {
+                    controller.quickLook()
+                    return nil
+                }
+            }
 
             // 文字编辑态（就地重命名 / 路径栏 / 批量重命名输入框等）：
             // ⌘/⌃ + C/X/V/A 主动派发给字段编辑器的同名 action。
@@ -1254,7 +1271,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// 说明：早期版本把退出请求改成“隐藏到后台”，导致 Dock 里点退出看起来毫无反应，
     /// 只能强制退出，体验不可接受，因此改为符合 macOS 惯例的行为。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        .terminateNow
+        // 退出即上锁：主密钥随进程消失，下次打开必须重新输入总口令
+        ArchivePasswordVault.shared.lock(reason: .appQuit)
+        return .terminateNow
     }
 
     /// 隐藏主窗口与偏好设置窗口，但不关闭截图浮层/图钉，进程继续运行
@@ -1287,6 +1306,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if sender.identifier?.rawValue == "MHSpaceProStandalone" {
             return true
         }
+        // 主窗口是「关闭即隐藏」，窗口都不在了，快速查看面板也一起收掉
+        QuickLookPreviewController.shared.close()
         sender.orderOut(nil)
         return false
     }
@@ -1467,6 +1488,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(.separator())
         add(L("显示/隐藏侧边栏"), #selector(toggleSidebar), "s", to: menu, modifiers: [.command, .option])
         add(L("显示简介"), #selector(showInfo), "i", to: menu, modifiers: [.command])
+        add(L("快速查看"), #selector(quickLook), "y", to: menu, modifiers: [.command])
         menu.addItem(.separator())
         add(L("重置为默认布局"), #selector(resetPanes), "", to: menu)
         return menu
@@ -1594,6 +1616,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func openInTerminal() { currentController().activePane.openInTerminal() }
     @objc func copyPath() { currentController().activePane.copyPath() }
     @objc func showInfo() { currentController().activePane.showInfo() }
+    /// 空格 / ⌘Y：系统 QuickLook 快速查看
+    @objc func quickLook() { currentController().quickLook() }
     @objc func goBack() { currentController().goBack() }
     @objc func goForward() { currentController().goForward() }
     @objc func goUp() { currentController().goUp() }
@@ -1675,7 +1699,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func showHelp() {
         Dialog.alert(
             title: L("使用说明"),
-            message: L("布局：一个窗口内可显示 1~4 个窗格（偏好设置 → 布局 里切换），每个窗格独立目录与历史；「外观」里的分窗格设置会自动跟随窗格数量。\n\n导航：⌘[ 后退，⌘] 前进，⌘↑ 上层，⌘L 前往路径；鼠标侧键 X1/X2 对应后退/前进；触控板左右滑动同样有效。\n\n操作：双击打开，F2 重命名，Delete 直接移到废纸篓，⌘C/⌘X/⌘V 复制/剪切/粘贴；在窗格之间拖拽文件默认移动，按住 Option 拖拽则为复制。\n\n右键：打开、新窗口打开、新建文件夹、重命名、剪切、复制、粘贴、废纸篓、拷贝路径、显示简介。")
+            message: L("布局：一个窗口内可显示 1~4 个窗格（偏好设置 → 布局 里切换），每个窗格独立目录与历史；「外观」里的分窗格设置会自动跟随窗格数量。\n\n导航：⌘[ 后退，⌘] 前进，⌘↑ 上层，⌘L 前往路径；鼠标侧键 X1/X2 对应后退/前进；触控板左右滑动同样有效。\n\n操作：双击打开，F2 重命名，Delete 直接移到废纸篓，⌘C/⌘X/⌘V 复制/剪切/粘贴，空格用系统 QuickLook 快速查看（⌘Y 同功能，Esc 或再按空格关闭）；在窗格之间拖拽文件默认移动，按住 Option 拖拽则为复制。\n\n右键：打开、新窗口打开、新建文件夹、重命名、剪切、复制、粘贴、废纸篓、拷贝路径、显示简介。")
         )
     }
 
@@ -1706,6 +1730,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         tabs.addTabViewItem(appearanceTabItem())
         tabs.addTabViewItem(contextMenuTabItem())
         tabs.addTabViewItem(sevenZipTabItem())
+        tabs.addTabViewItem(archivePasswordTabItem())
         window.contentView = tabs
 
         preferencesTabs = tabs
@@ -1801,6 +1826,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let item = NSTabViewItem(identifier: "sevenZip")
         item.label = "7-ZIP"
         item.view = view
+        return item
+    }
+
+    // MARK: - 压缩密码页（加密密码库）
+
+    private func archivePasswordTabItem() -> NSTabViewItem {
+        let item = NSTabViewItem(identifier: "archivePassword")
+        item.label = L("压缩密码")
+        item.view = ArchivePasswordSettingsView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
         return item
     }
 
@@ -2149,8 +2183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         view.addSubview(directoryLabel)
         screenshotDirectoryLabel = directoryLabel
 
-        // 卡片二：文件操作（y 316...390，高 74）—— 标题与两行复选框同栏
-        view.addSubview(SettingCardView(frame: NSRect(x: cardX, y: 316, width: cardW, height: 74)))
+        // 卡片二：文件操作与侧栏（y 288...392，高 104）—— 标题与三行复选框同栏
+        view.addSubview(SettingCardView(frame: NSRect(x: cardX, y: 288, width: cardW, height: 104)))
         let fileTitle = makeLabel(L("文件操作"), frame: NSRect(x: labelX, y: 356, width: labelW, height: 20), alignment: .right)
         fileTitle.font = rowFont
         view.addSubview(fileTitle)
@@ -2168,21 +2202,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let sidebar = NSButton(checkboxWithTitle: L("启动时显示侧边栏"), target: self, action: #selector(toggleSidebarCheckbox(_:)))
         sidebar.frame = NSRect(x: controlX + checkW + colGap, y: 328, width: checkW, height: 22)
         sidebar.state = AppSettings.sidebarVisible ? .on : .off
-        [hidden, confirm, confirmDelete, sidebar].forEach { view.addSubview($0) }
+        let previewPanelToggle = NSButton(checkboxWithTitle: L("显示侧栏预览区"),
+                                          target: self, action: #selector(togglePreviewPanelCheckbox(_:)))
+        previewPanelToggle.frame = NSRect(x: controlX, y: 300, width: checkW * 2 + colGap, height: 22)
+        previewPanelToggle.state = AppSettings.previewPanelEnabled ? .on : .off
+        previewPanelToggle.toolTip = L("关闭后侧边栏不再显示左下角的文件预览框，拖动预览区顶部边缘可调整它的高度。")
+        [hidden, confirm, confirmDelete, sidebar, previewPanelToggle].forEach { view.addSubview($0) }
 
-        // 卡片三：快速访问（y 16...300，高 284）
-        view.addSubview(SettingCardView(frame: NSRect(x: cardX, y: 16, width: cardW, height: 284)))
-        let quickTitle = makeLabel(L("快速访问"), frame: NSRect(x: labelX, y: 268, width: 100, height: 20))
+        // 卡片三：快速访问（y 16...276，高 260）
+        view.addSubview(SettingCardView(frame: NSRect(x: cardX, y: 16, width: cardW, height: 260)))
+        let quickTitle = makeLabel(L("快速访问"), frame: NSRect(x: labelX, y: 244, width: 100, height: 20))
         quickTitle.font = titleFont
         view.addSubview(quickTitle)
         let quickHint = makeLabel(L("选中后可用「上移 / 下移」调整侧边栏顺序"),
-                                  frame: NSRect(x: 180, y: 268, width: rightEdge - 180, height: 20),
+                                  frame: NSRect(x: 180, y: 244, width: rightEdge - 180, height: 20),
                                   alignment: .right)
         quickHint.font = NSFont.systemFont(ofSize: 11)
         quickHint.textColor = .tertiaryLabelColor
         view.addSubview(quickHint)
 
-        let quickView = QuickAccessSettingsView(frame: NSRect(x: labelX, y: 66, width: rightEdge - labelX, height: 192))
+        let quickView = QuickAccessSettingsView(frame: NSRect(x: labelX, y: 66, width: rightEdge - labelX, height: 168))
         view.addSubview(quickView)
 
         let reset = NSButton(title: L("恢复默认目录"), target: self, action: #selector(resetFromPreferences))
@@ -2704,6 +2743,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc private func toggleSidebarCheckbox(_ sender: NSButton) {
         AppSettings.sidebarVisible = sender.state == .on
+    }
+
+    @objc private func togglePreviewPanelCheckbox(_ sender: NSButton) {
+        AppSettings.previewPanelEnabled = sender.state == .on
     }
 
     @objc private func changeSidebarCapacityMode(_ sender: NSPopUpButton) {

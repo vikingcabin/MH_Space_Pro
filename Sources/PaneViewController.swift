@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import QuickLookUI
 import UniformTypeIdentifiers
 
 protocol PaneDelegate: AnyObject {
@@ -1689,6 +1690,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         // 重载后行高 / 列位置可能变化，重命名框跟着重新贴合
         DispatchQueue.main.async { [weak self] in self?.refreshInlineRenameFrame() }
         refreshStatus()
+        // 快速查看面板开着时：正在预览的文件没了就关掉，目录切走了也关掉
+        QuickLookPreviewController.shared.paneDidReload(self)
     }
 
     private var transientStatus: String?
@@ -2075,6 +2078,57 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             collectionView.selectItems(at: [IndexPath(item: index, section: 0)], scrollPosition: .centeredVertically)
         }
         refreshStatus()
+        notifySelectionChanged()
+    }
+
+    // MARK: - 空格快速查看
+
+    /// 关掉快速查看面板后把键盘焦点还给文件列表
+    func restoreFileListFocus() {
+        view.window?.makeFirstResponder(viewMode == .list ? tableView : collectionView)
+    }
+
+    /// 快速查看面板里的方向键：按当前视图模式挪一格（图标视图上下按整行挪），
+    /// 移动成功后同步选中项与状态栏；已在首 / 末项时返回 nil，不做任何变化。
+    @discardableResult
+    func stepSelectionForQuickLook(delta: Int, vertical: Bool) -> URL? {
+        guard !displayedItems.isEmpty, delta != 0 else { return nil }
+        var step = delta
+        // 图标视图是网格：上下移动一整行，左右移动一格
+        if vertical, viewMode == .icon {
+            step = delta * max(1, iconGridColumnCount())
+        }
+        let index: Int
+        if let current = selectedURLs().first,
+           let currentIndex = displayedItems.firstIndex(where: { $0.url == current }) {
+            index = currentIndex + step
+        } else {
+            index = step > 0 ? 0 : displayedItems.count - 1
+        }
+        // 到边界就停住，不绕回另一端，也不清空选中
+        guard index >= 0, index < displayedItems.count else { return nil }
+        let url = displayedItems[index].url
+        select(url: url)
+        return url
+    }
+
+    // MARK: - QLPreviewPanel 控制器（系统按响应链查找）
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+        isActivePane
+    }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = QuickLookPreviewController.shared
+        panel.delegate = QuickLookPreviewController.shared
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        // 只断开数据源，由控制器自己决定何时关闭 / 何时恢复焦点
+        if panel.dataSource === QuickLookPreviewController.shared {
+            panel.dataSource = nil
+            panel.delegate = nil
+        }
     }
 
     @objc func selectAllItems() {

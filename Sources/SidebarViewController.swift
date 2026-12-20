@@ -330,6 +330,10 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         previewPanel.onToggleExpanded = { expanded in
             AppSettings.previewPanelExpanded = expanded
         }
+        // 拖动调整高度后写回偏好，下次启动沿用
+        previewPanel.onHeightCommitted = { height in
+            AppSettings.previewPanelHeight = height
+        }
         view.addSubview(previewPanel)
 
         // 安装第三方软件时挂载的 DMG / 外接卷出现或消失后自动刷新侧边栏
@@ -342,6 +346,8 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
                                                name: .mhSpaceProCustomPathsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(capacityModeChanged),
                                                name: .mhSpaceProSidebarCapacityModeChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(previewSettingsChanged),
+                                               name: .mhSpaceProPreviewPanelChanged, object: nil)
         rebuild()
     }
 
@@ -362,6 +368,17 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         DispatchQueue.main.async { [weak self] in self?.rebuild() }
     }
 
+    /// 偏好设置里开关预览区后立即重排侧栏
+    @objc private func previewSettingsChanged() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.view.needsLayout = true
+            if AppSettings.previewPanelEnabled, !self.previewPanel.isHidden {
+                self.previewPanel.update(urls: self.lastPreviewURLs)
+            }
+        }
+    }
+
     override func viewDidLayout() {
         super.viewDidLayout()
         let height = view.bounds.height
@@ -369,19 +386,23 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         let scale = AppSettings.uiScale
         titleLabel.frame = NSRect(x: 14, y: height - 34, width: max(1, width - 20), height: 30)
 
-        // 预览区固定在底部：展开时占固定高度，空间不够就整块隐藏（收起时只留一条标题栏）
+        // 预览区固定在底部：展开时高度可拖动调整，空间不够就整块隐藏（收起时只留一条标题栏）
+        let listMinimum: CGFloat = previewPanel.isExpanded ? 150 * scale : 110 * scale
+        let available = height - 40 - listMinimum
+        let minimumPreview: CGFloat = PreviewPanelView.minimumExpandedHeight * scale
+        previewPanel.maximumPreferredHeight = max(minimumPreview, available)
         let previewHeight = previewPanel.preferredHeight
-        let listMinimum: CGFloat = previewPanel.isExpanded ? 200 * scale : 140 * scale
+        let enabled = AppSettings.previewPanelEnabled
         let wasHidden = previewPanel.isHidden
-        let fits = height >= 40 + listMinimum + previewHeight
-        previewPanel.isHidden = !fits
-        let occupied = fits ? previewHeight : 0
+        let fits = available >= minimumPreview
+        previewPanel.isHidden = !enabled || !fits
+        let occupied = (enabled && fits) ? previewHeight : 0
         previewPanel.frame = NSRect(x: 0, y: 0, width: width, height: previewHeight)
         scrollView.frame = NSRect(x: 0, y: occupied, width: width, height: max(0, height - 40 - occupied))
         tableView.frame = NSRect(x: 0, y: 0, width: width, height: max(0, height - 40 - occupied))
 
         // 从「隐藏」恢复成「显示」时，把当前选中项补回去
-        if wasHidden, fits {
+        if wasHidden, enabled, fits {
             previewPanel.update(urls: lastPreviewURLs)
         }
     }

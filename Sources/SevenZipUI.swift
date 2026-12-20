@@ -38,6 +38,14 @@ private enum PanelUI {
         return f
     }
 
+    static func secureField(_ value: String, frame: NSRect) -> NSSecureTextField {
+        let f = NSSecureTextField(string: value)
+        f.frame = frame
+        f.font = .systemFont(ofSize: 13)
+        f.bezelStyle = .roundedBezel
+        return f
+    }
+
     static func popup(_ items: [String], frame: NSRect) -> NSPopUpButton {
         let p = NSPopUpButton(frame: frame, pullsDown: false)
         p.addItems(withTitles: items)
@@ -73,7 +81,8 @@ final class SevenZipCompressPanel: NSObject {
     private var levelPopup: NSPopUpButton!
     private var dictPopup: NSPopUpButton!
     private var volumeField: NSTextField!
-    private var passwordField: NSTextField!
+    private var passwordField: NSSecureTextField!
+    private var storedPicker: StoredPasswordPicker!
     private var deleteCheck: NSButton!
     private var directory: URL
     private var defaultBaseName: String
@@ -144,9 +153,20 @@ final class SevenZipCompressPanel: NSObject {
         root.addSubview(volumeField)
 
         addLabel(L("密码："), 24, 142, 90)
-        passwordField = PanelUI.field("", frame: NSRect(x: 120, y: 140, width: 180, height: 24))
+        passwordField = PanelUI.secureField("", frame: NSRect(x: 120, y: 140, width: 180, height: 24))
         passwordField.placeholderString = L("留空则不加密")
         root.addSubview(passwordField)
+
+        // 已存密码：只列昵称，选中后把口令填进上面的输入框（保持掩码）
+        let usage = NSTextField(labelWithString: "")
+        usage.frame = NSRect(x: 120, y: 164, width: 240, height: 14)
+        usage.font = .systemFont(ofSize: 10)
+        usage.textColor = .secondaryLabelColor
+        usage.isHidden = true
+        root.addSubview(usage)
+        let popup = PanelUI.popup([], frame: NSRect(x: 310, y: 138, width: 180, height: 24))
+        root.addSubview(popup)
+        storedPicker = StoredPasswordPicker(popup: popup, usageLabel: usage, passwordField: passwordField)
 
         deleteCheck = PanelUI.checkbox(L("压缩后删除原文件"), frame: NSRect(x: 120, y: 106, width: 220, height: 22))
         root.addSubview(deleteCheck)
@@ -210,7 +230,8 @@ final class SevenZipExtractPanel: NSObject {
 
     private var window: NSWindow!
     private var pathField: NSTextField!
-    private var passwordField: NSTextField!
+    private var passwordField: NSSecureTextField!
+    private var storedPicker: StoredPasswordPicker!
     private var modePopup: NSPopUpButton!
     private var initialPath: String
 
@@ -245,9 +266,18 @@ final class SevenZipExtractPanel: NSObject {
 
         let l2 = PanelUI.label(L("密码："), frame: NSRect(x: 24, y: 104, width: 90, height: 22))
         root.addSubview(l2)
-        passwordField = PanelUI.field("", frame: NSRect(x: 120, y: 102, width: 250, height: 24))
+        passwordField = PanelUI.secureField("", frame: NSRect(x: 120, y: 102, width: 180, height: 24))
         passwordField.placeholderString = L("加密压缩包时填写")
         root.addSubview(passwordField)
+        let usage = NSTextField(labelWithString: "")
+        usage.frame = NSRect(x: 120, y: 126, width: 340, height: 14)
+        usage.font = .systemFont(ofSize: 10)
+        usage.textColor = .secondaryLabelColor
+        usage.isHidden = true
+        root.addSubview(usage)
+        let popup = PanelUI.popup([], frame: NSRect(x: 306, y: 100, width: 184, height: 24))
+        root.addSubview(popup)
+        storedPicker = StoredPasswordPicker(popup: popup, usageLabel: usage, passwordField: passwordField)
 
         let l3 = PanelUI.label(L("覆盖模式："), frame: NSRect(x: 24, y: 70, width: 90, height: 22))
         root.addSubview(l3)
@@ -291,6 +321,84 @@ final class SevenZipExtractPanel: NSObject {
     @objc private func cancel(_ sender: Any) {
         NSApp.stopModal()
         window.orderOut(nil)
+    }
+}
+
+// MARK: - 「用已存密码」下拉（压缩 / 解压面板共用）
+//
+// 下拉里只放昵称，不放口令本身；选中后把口令填进上面的输入框，并且输入框是安全输入框，
+// 屏幕上只会显示圆点。选之前需要先解锁密码库。
+
+final class StoredPasswordPicker: NSObject {
+    private let popup: NSPopUpButton
+    private let usageLabel: NSTextField
+    private weak var passwordField: NSSecureTextField?
+
+    init(popup: NSPopUpButton, usageLabel: NSTextField, passwordField: NSSecureTextField) {
+        self.popup = popup
+        self.usageLabel = usageLabel
+        self.passwordField = passwordField
+        super.init()
+        popup.target = self
+        popup.action = #selector(selectionChanged(_:))
+        refresh()
+    }
+
+    private var vault: ArchivePasswordVault { .shared }
+
+    func refresh() {
+        let selected = popup.indexOfSelectedItem
+        popup.removeAllItems()
+        popup.addItem(withTitle: L("用已存密码"))
+        for record in vault.records {
+            popup.addItem(withTitle: record.nickname)
+        }
+        if selected > 0, selected <= vault.records.count {
+            popup.selectItem(at: selected)
+        } else {
+            popup.selectItem(at: 0)
+        }
+    }
+
+    @objc private func selectionChanged(_ sender: NSPopUpButton) {
+        let index = sender.indexOfSelectedItem
+        guard index > 0, vault.records.indices.contains(index - 1) else {
+            // 回到「用已存密码」：清空输入框，让用户自己手输
+            passwordField?.stringValue = ""
+            usageLabel.stringValue = ""
+            usageLabel.isHidden = true
+            return
+        }
+        let record = vault.records[index - 1]
+        guard ensureUnlocked() else {
+            sender.selectItem(at: 0)
+            return
+        }
+        do {
+            passwordField?.stringValue = try vault.password(for: record.id)
+            usageLabel.stringValue = L("使用：\(record.nickname)")
+            usageLabel.isHidden = false
+        } catch {
+            sender.selectItem(at: 0)
+            let alert = NSAlert()
+            alert.messageText = L("无法取出该密码")
+            alert.informativeText = error.localizedDescription
+            alert.alertStyle = .warning
+            alert.runModal()
+        }
+    }
+
+    private func ensureUnlocked() -> Bool {
+        if vault.isUnlocked { return true }
+        guard vault.isConfigured else {
+            let alert = NSAlert()
+            alert.messageText = L("还没有压缩密码库")
+            alert.informativeText = L("到「偏好设置 → 压缩密码」里先设置总口令，再添加常用密码。")
+            alert.alertStyle = .informational
+            alert.runModal()
+            return false
+        }
+        return ArchivePasswordSheets.promptUnlock()
     }
 }
 
