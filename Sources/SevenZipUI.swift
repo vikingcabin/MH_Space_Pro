@@ -389,15 +389,9 @@ final class StoredPasswordPicker: NSObject {
     }
 
     private func ensureUnlocked() -> Bool {
+        // 没设总口令（明文库或刚要用）时直接放行，密码照常可取
+        if vault.mode != .encrypted { return true }
         if vault.isUnlocked { return true }
-        guard vault.isConfigured else {
-            let alert = NSAlert()
-            alert.messageText = L("还没有压缩密码库")
-            alert.informativeText = L("到「偏好设置 → 压缩密码」里先设置总口令，再添加常用密码。")
-            alert.alertStyle = .informational
-            alert.runModal()
-            return false
-        }
         return ArchivePasswordSheets.promptUnlock()
     }
 }

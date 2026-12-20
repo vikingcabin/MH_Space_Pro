@@ -445,6 +445,11 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
     // MARK: - PaneDelegate / SidebarDelegate
 
+    /// 拖放时要按索引找回同一窗口里的源窗格
+    func pane(at index: Int) -> PaneViewController? {
+        panes.indices.contains(index) ? panes[index] : nil
+    }
+
     func splitViewDidResizeSubviews(_ notification: Notification) {
         updateGlobalWallpaper()
     }
@@ -453,8 +458,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         Theme.paneBorder()
     }
 
-    func paneDidBecomeActive(_ pane: PaneViewController) {
-        if activePane === pane { return }
+    func paneDidBecomeActive(_ pane: PaneViewController) {        if activePane === pane { return }
         activePane = pane
         updatePaneBorders()
         view.window?.title = windowTitle()
@@ -494,17 +498,15 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
     }
 
     /// 「移动到相邻窗格」的菜单：标题与目标由布局决定，目标窗格目录与源目录相同时置灰
-    func paneMoveMenu(for pane: PaneViewController) -> PaneMoveMenuItem? {
-        guard let geometry = PaneMoveGeometry.spec(layout: currentLayout, paneIndex: pane.index) else {
+    func paneMoveMenu(for pane: PaneViewController) -> PaneMoveMenuItem? {        guard let geometry = PaneMoveGeometry.spec(layout: currentLayout, paneIndex: pane.index) else {
             return nil
         }
         let targets: [PaneMoveTarget] = geometry.targets.compactMap { entry in
             guard panes.indices.contains(entry.index) else { return nil }
             let target = panes[entry.index]
-            let sameDirectory = target.currentURL.standardizedFileURL == pane.currentURL.standardizedFileURL
             return PaneMoveTarget(paneIndex: entry.index,
                                   title: entry.title,
-                                  enabled: target !== pane && !sameDirectory)
+                                  enabled: PaneMoveGeometry.canMove(from: pane, to: target))
         }
         guard !targets.isEmpty else { return nil }
         return PaneMoveMenuItem(title: geometry.title, targets: targets)
@@ -512,7 +514,7 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
     /// 把项目移动到指定窗格（剪切语义：复制校验通过后才删源文件）
     func pane(_ pane: PaneViewController, moveItems urls: [URL], toPane index: Int) {
-        guard panes.indices.contains(index), panes[index] !== pane else { return }
+        guard panes.indices.contains(index), PaneMoveGeometry.canMove(from: pane, to: panes[index]) else { return }
         let target = panes[index]
         let destination = target.currentURL
         let result = PaneMoveEngine.move(urls, into: destination, window: pane.view.window)

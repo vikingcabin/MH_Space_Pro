@@ -25,6 +25,13 @@ struct PaneMoveMenuItem {
 /// 左二右一 = 0 左上 / 1 左下 / 2 右整列；
 /// 四窗格 = 0 左上 / 1 左下 / 2 右上 / 3 右下。
 enum PaneMoveGeometry {
+    /// 能不能从这个窗格搬到那个窗格：自己是自己不行，两个窗格当前目录相同也不行。
+    /// 右键菜单的置灰和鼠标拖放的校验都走这一处，避免两边判定分叉。
+    static func canMove(from sourcePane: PaneViewController, to targetPane: PaneViewController) -> Bool {
+        guard sourcePane !== targetPane else { return false }
+        return targetPane.currentURL.standardizedFileURL != sourcePane.currentURL.standardizedFileURL
+    }
+
     static func spec(layout: PaneLayout, paneIndex: Int) -> (title: String, targets: [(index: Int, title: String)])? {
         switch layout {
         case .single:
@@ -225,7 +232,10 @@ enum PaneMoveEngine {
                                          replacing: replacing, state: state)
                         copied += 1
                     } catch {
-                        failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
+                        // 用户点取消不是失败：不弹「移动失败」，只在状态栏说已取消
+                        if !state.isCancelled {
+                            failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
+                        }
                         stop = true
                     }
                 case .removeSourceFolderIfEmpty(let folder):
@@ -358,7 +368,15 @@ enum PaneMoveEngine {
                                      state: CopyProgressState?) throws {
         let fm = FileManager.default
         if !replacing {
-            try FileOperations.copyRobust(from: source, to: destination, state: state)
+            // 目标原本不存在：中途取消或出错时，这份半成品必须清掉，
+            // 不能在目标窗格里留下一个看似完整、实则截断的文件。
+            let existedBefore = fm.fileExists(atPath: destination.path)
+            do {
+                try FileOperations.copyRobust(from: source, to: destination, state: state)
+            } catch {
+                if !existedBefore { try? fm.removeItem(at: destination) }
+                throw error
+            }
             if let problem = verify(source: source, copy: destination) {
                 try? fm.removeItem(at: destination)
                 throw NSError(domain: "PaneMove", code: 1,

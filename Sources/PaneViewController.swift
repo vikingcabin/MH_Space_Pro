@@ -13,10 +13,14 @@ protocol PaneDelegate: AnyObject {
     func paneMoveMenu(for pane: PaneViewController) -> PaneMoveMenuItem?
     /// 把项目移动到指定窗格
     func pane(_ pane: PaneViewController, moveItems urls: [URL], toPane index: Int)
+    /// 按索引取同一窗口里的窗格（鼠标拖放用来找回源窗格）
+    func pane(at index: Int) -> PaneViewController?
 }
 
 extension FileClipboard {
     static let markerType = NSPasteboard.PasteboardType(rawValue: "com.qspacelite.fileoperation")
+    /// 跨窗格拖放：记录源窗格的「窗口号:窗格索引」，用来判断这次拖拽是不是本窗口里另一个窗格发起的
+    static let paneDragType = NSPasteboard.PasteboardType(rawValue: "com.qspacelite.panedrag")
 }
 
 /// 「从后台窗口按住文件拖出去」这次点击的收尾：
@@ -48,8 +52,13 @@ final class PaneScrollView: NSScrollView {
     }
 }
 
-final class PaneContainerView: NSView {
-    weak var pane: PaneViewController?
+/// 跨窗格拖放时的「可放置」高亮框：只画边框和淡色底，不吃鼠标事件
+final class DropHighlightView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+
+final class PaneContainerView: NSView {    weak var pane: PaneViewController?
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -802,8 +811,12 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private let pathBarView = PathBarView()
     private let pathControl = PanePathControl()
     private var pathMenuButton = NSButton()
+    /// 路径栏右端的放大镜：点开查找面板
+    private var pathFindButton = NSButton()
     private let pathEditField = PathBashField()
     private var isPathBarEditing = false
+    /// 查找结果跳转到某个目录后，等列表加载完再选中这一项
+    private var pendingRevealURL: URL?
     private var inlineRenameField: InlineRenameField?
     private var inlineRenameURL: URL?
     /// 列表视图编辑时暂时隐藏的原始文件名标签，避免与输入框文字重影
@@ -815,8 +828,14 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private var inlineRenameLeft: CGFloat = 0
     private var inlineRenameWidth: CGFloat = 0
     private var inlineRenameFont: NSFont = NSFont.systemFont(ofSize: 13)
-    /// 上次点击文件的时间，用于识别“隔一小会儿再点一次文件名”的重命名手势
-    private var lastClickMoment = Date.distantPast
+    /// 上一次单击的落点：只有「同一项 + 两次都点在名字上 + 隔一小会儿」才认作重命名手势
+    private struct LastClick {
+        let target: Int      // 列表里是行号，图标视图里是 item，负数/空表示点的是空白
+        let onName: Bool     // 是否点在文件名区域
+        let time: Date
+    }
+    private var lastListClick: LastClick?
+    private var lastIconClick: LastClick?
     private let backgroundImageView = NSImageView()
     private let scrollView = PaneScrollView()
     private let tableView = PaneTableView()
@@ -836,6 +855,10 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private var lastDirectoryStamp: Date?
     /// 整窗壁纸是否生效（生效时窗格背景透明，直接透出底层壁纸）
     private var workspaceWallpaperActive = false
+    /// 从别的窗格拖过来时整块文件区的可放置高亮
+    private let paneDropHighlightView = DropHighlightView()
+    /// 这次拖拽来自本窗口里的另一个窗格（走跨窗格移动 / 复制）
+    private var paneDragActive = false
 
     private let itemIdentifier = NSUserInterfaceItemIdentifier("IconItem")
 
@@ -1057,6 +1080,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathMenuButton = makeToolbarButton(symbol: "ellipsis", toolTip: L("路径操作"), action: #selector(showPathMenu(_:)))
         pathBarView.addSubview(pathMenuButton)
 
+        pathFindButton = makeToolbarButton(symbol: "magnifyingglass", toolTip: L("查找"), action: #selector(openFindPanel))
+        pathBarView.addSubview(pathFindButton)
+
         backgroundImageView.frame = view.bounds
         backgroundImageView.imageScaling = .scaleAxesIndependently
         backgroundImageView.isHidden = true
@@ -1074,6 +1100,13 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         scrollView.drawsBackground = false
         scrollView.backgroundColor = .clear
         containerView.addSubview(scrollView)
+
+        // 跨窗格拖放的可放置高亮：盖在文件区上方，位置在布局里跟 scrollView 对齐
+        paneDropHighlightView.wantsLayer = true
+        paneDropHighlightView.layer?.cornerRadius = 6
+        paneDropHighlightView.layer?.borderWidth = 2
+        paneDropHighlightView.isHidden = true
+        containerView.addSubview(paneDropHighlightView)
         // 滚动时重命名框要跟着原文件走，否则会停在旧位置
         scrollView.contentView.postsBoundsChangedNotifications = true
         renameBoundsObserver = NotificationCenter.default.addObserver(
@@ -1149,8 +1182,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         fitDocumentView(tableView)
         tableView.onActivate = { [weak self] in self?.activate() }
         tableView.onDoubleClickRow = { [weak self] row in self?.openItem(at: row) }
-        tableView.onSingleClickRow = { [weak self] row, wasSelected, _ in
-            self?.handleRowRepeatClick(row: row, wasSelected: wasSelected)
+        tableView.onSingleClickRow = { [weak self] row, wasSelected, point in
+            self?.handleRowRepeatClick(row: row, wasSelected: wasSelected, point: point)
         }
         tableView.onContextMenu = { [weak self] event in
             guard let self else { return }
@@ -1536,8 +1569,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         pathBarView.frame = NSRect(x: pathBarX, y: 5, width: max(0, w - pathBarX - 8), height: 26)
 
         pathMenuButton.frame = NSRect(x: max(0, pathBarView.bounds.width - 28), y: 0, width: 24, height: 26)
+        pathFindButton.frame = NSRect(x: max(0, pathBarView.bounds.width - 54), y: 0, width: 24, height: 26)
         pathControl.frame = NSRect(x: 6, y: 0,
-                                   width: max(60, pathBarView.bounds.width - 40), height: 26)
+                                   width: max(60, pathBarView.bounds.width - 66), height: 26)
         if isPathBarEditing {
             pathEditField.frame = pathControl.frame.insetBy(dx: 0, dy: 2)
         }
@@ -1547,6 +1581,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         statusLabel.frame = NSRect(x: 10, y: 2, width: max(0, w - 20), height: 14)
         sizeStatusLabel.frame = statusLabel.frame
         scrollView.frame = NSRect(x: 0, y: 18, width: w, height: max(0, h - 56))
+        paneDropHighlightView.frame = scrollView.frame.insetBy(dx: 2, dy: 2)
 
         if viewMode == .list {
             // 文档视图宽度必须取「滚动视图可见区（clip view）」，用 scrollView.bounds
@@ -1687,6 +1722,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         tableView.resetShiftAnchor()
         collectionView.resetShiftAnchor()
         if viewMode == .list { tableView.reloadData() } else { collectionView.reloadData() }
+        // 查找面板跳过来的目标：目录刚加载完，这时才能选中
+        if pendingRevealURL != nil { applyPendingReveal() }
         // 重载后行高 / 列位置可能变化，重命名框跟着重新贴合
         DispatchQueue.main.async { [weak self] in self?.refreshInlineRenameFrame() }
         refreshStatus()
@@ -1832,17 +1869,42 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     @objc private func toggleSearch() {
-        if searchField.isHidden {
-            searchField.isHidden = false
-            view.window?.makeFirstResponder(searchField)
-        } else if searchField.stringValue.isEmpty {
-            searchField.isHidden = true
-            searchText = ""
-            applyFilterAndSort()
+        openFindPanel()
+    }
+
+    /// 路径栏放大镜 / ⌘F：打开查找面板（当前目录、含子目录、按内容三种范围）
+    @objc func openFindPanel() {
+        activate()
+        FindWindowController.shared.present(sourcePane: self)
+    }
+
+    /// 查找结果跳转：进入该项所在目录并选中它
+    func revealInPane(_ url: URL) {
+        pendingRevealURL = url
+        let parent = url.deletingLastPathComponent()
+        if parent.standardizedFileURL.path != currentURL.standardizedFileURL.path {
+            navigate(to: parent)
         } else {
-            view.window?.makeFirstResponder(searchField)
+            applyPendingReveal()
         }
-        view.needsLayout = true
+    }
+
+    /// 目录加载完成后把上次跳转的目标选中（加载是异步的，不能立刻选）
+    private func applyPendingReveal() {
+        guard let target = pendingRevealURL else { return }
+        guard let index = displayedItems.firstIndex(where: {
+            $0.url.standardizedFileURL.path == target.standardizedFileURL.path
+        }) else { return }
+        pendingRevealURL = nil
+        if viewMode == .list {
+            tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+            tableView.scrollRowToVisible(index)
+            view.window?.makeFirstResponder(tableView)
+        } else {
+            collectionView.selectItems(at: [IndexPath(item: index, section: 0)], scrollPosition: .centeredVertically)
+            view.window?.makeFirstResponder(collectionView)
+        }
+        refreshStatus()
     }
 
     @objc private func showSortMenu(_ sender: NSButton) {
@@ -2057,8 +2119,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     func focusSearchField() {
-        activate()
-        view.window?.makeFirstResponder(searchField)
+        openFindPanel()
     }
 
     func activate() {
@@ -2446,40 +2507,62 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         }
     }
 
-    /// 慢速双击重命名（Windows 里叫 "slow double-click" / 单击已选中项重命名）。
+    /// 慢速双击重命名（Windows 里叫 "slow double-click" / 隔一小会儿再点一次文件名）。
     ///
-    /// Windows 判定参数：注册表 `HKCU\Control Panel\Mouse\DoubleClickSpeed`，默认 500ms，
-    /// 表示「两次点击间隔小于它 = 双击（打开）；大于它 = 两次独立单击」。
-    /// 慢速双击重命名正是利用后者：第一次单击选中，间隔超过双击阈值后再单击一次 → 重命名。
-    /// macOS 里对应的系统参数是 `NSEvent.doubleClickInterval`（随用户在系统设置里的双击速度变化）。
+    /// 规则（与访达一致，单击永远只负责选中）：
+    /// - 第一次单击：只选中，无论点的是不是已选中项，都不进入重命名；
+    /// - 隔一小会儿再点同一项的**名字**上：才进入重命名；
+    /// - 快速两次点击（在系统双击间隔内）仍是双击 → 打开文件。
     ///
-    /// 关键修正：下限必须 >= 系统双击间隔。否则间隔落在「本代码下限 ~ 系统双击间隔」之间时，
-    /// AppKit 会把第二次点击当成双击（clickCount==2）直接打开，永远走不到重命名分支。
-    private func isRepeatClick(wasSelected: Bool) -> Bool {
-        let now = Date()
-        let delta = now.timeIntervalSince(lastClickMoment)
-        lastClickMoment = now
-        // 系统双击间隔 + 少量余量，确保第二次点击不会被 AppKit 判为双击
+    /// 判断条件：上一笔点击落在**同一项**、且**两次都点在名字上**、上一笔点击时该项已选中，
+    /// 间隔介于「系统双击间隔 + 余量」与 5 秒之间。
+    /// 下限必须 >= 系统双击间隔，否则 AppKit 会把第二次点击判成 clickCount==2 直接打开，
+    /// 永远走不到重命名分支；上限 5 秒是给「点一下 → 想一下 → 再点名字」留的余地。
+    private func isSlowRenameClick(previous: LastClick?, target: Int, onName: Bool,
+                                   wasSelected: Bool, now: Date) -> Bool {
+        guard onName, wasSelected, let previous else { return false }
+        guard previous.target == target, previous.onName else { return false }
+        let delta = now.timeIntervalSince(previous.time)
         let lowerBound = max(0.5, NSEvent.doubleClickInterval + 0.1)
-        // 上限放宽到 5 秒：给「点一下 → 想一下 → 再点文件名」留足时间
-        let upperBound: TimeInterval = 5.0
-        return wasSelected && delta >= lowerBound && delta <= upperBound
+        return delta >= lowerBound && delta <= 5.0
     }
 
-    /// 列表里再点一次同一行：进入就地重命名
-    private func handleRowRepeatClick(row: Int, wasSelected: Bool) {
+    /// 列表里点在同一行的「名称」列单元格上才算点在名字上
+    private func isPointOnNameCell(row: Int, point: NSPoint) -> Bool {
+        guard let nameIndex = tableView.tableColumns.firstIndex(where: { $0.identifier.rawValue == "name" }) else { return false }
+        let rowRect = tableView.rect(ofRow: row)
+        let columnRect = tableView.rect(ofColumn: nameIndex)
+        return rowRect.intersection(columnRect).contains(point)
+    }
+
+    /// 列表里的单击：先记下落点，满足慢速双击条件才重命名
+    private func handleRowRepeatClick(row: Int, wasSelected: Bool, point: NSPoint) {
+        let now = Date()
+        let onName = row >= 0 && isPointOnNameCell(row: row, point: point)
+        let previous = lastListClick
+        lastListClick = LastClick(target: row, onName: onName, time: now)
         guard row >= 0, row < displayedItems.count else { return }
-        guard isRepeatClick(wasSelected: wasSelected) else { return }
+        guard isSlowRenameClick(previous: previous, target: row, onName: onName,
+                                wasSelected: wasSelected, now: now) else { return }
         beginInlineRename(for: displayedItems[row].url)
     }
 
-    /// 图标视图里再点一次文件名：进入就地重命名
+    /// 图标视图里的单击：同上，额外要求点在该项文件名标签区域内
     private func handleItemRepeatClick(indexPath: IndexPath, wasSelected: Bool, point: NSPoint) {
         guard indexPath.item < displayedItems.count else { return }
-        guard isRepeatClick(wasSelected: wasSelected) else { return }
-        guard let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem,
-              iconItem.nameLabelFrame(in: collectionView).contains(point) else { return }
-        beginInlineRename(for: displayedItems[indexPath.item].url)
+        let item = indexPath.item
+        let now = Date()
+        let onName: Bool
+        if let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem {
+            onName = iconItem.nameLabelFrame(in: collectionView).contains(point)
+        } else {
+            onName = false
+        }
+        let previous = lastIconClick
+        lastIconClick = LastClick(target: item, onName: onName, time: now)
+        guard isSlowRenameClick(previous: previous, target: item, onName: onName,
+                                wasSelected: wasSelected, now: now) else { return }
+        beginInlineRename(for: displayedItems[item].url)
     }
 
     @objc func copySelected() { putSelectionOnPasteboard(move: false) }
@@ -3057,7 +3140,14 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
         guard row < displayedItems.count else { return nil }
         (tableView as? PaneTableView)?.dragDidStart = true
-        return displayedItems[row].url.dragPasteboardItem
+        // 带上源窗格标记：同一窗口里别的窗格据此把这次拖放当成「移动到相邻窗格」
+        return FinderDragItem(displayedItems[row].url,
+                              marker: (FileClipboard.paneDragType, paneDragMarker))
+    }
+
+    /// 源窗格标记：窗口号 + 窗格索引
+    private var paneDragMarker: String {
+        "\(view.window?.windowNumber ?? -1):\(index)"
     }
 
     /// 拖放操作类型：压缩包来源、按住 Option、或源文件位于只读卷时按复制处理。
@@ -3071,6 +3161,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
+        if let paneOperation = validatePaneDrag(info) { return paneOperation }
         return dragOperation(for: info)
     }
 
@@ -3086,7 +3177,105 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 整个窗格级别的拖放校验（用于容器视图接收非表格区域的拖放）
     func validateExternalDrop(_ info: NSDraggingInfo) -> NSDragOperation {
+        if let paneOperation = validatePaneDrag(info) { return paneOperation }
         return dragOperation(for: info)
+    }
+
+    // MARK: - 跨窗格拖放（复用「移动到相邻窗格」的引擎）
+
+    /// 这次拖拽的来源：不是跨窗格拖拽 / 来自别的窗口（一律不接）/ 本窗口另一个窗格
+    private enum PaneDragOrigin {
+        case none
+        case foreign
+        case pane(PaneViewController)
+    }
+
+    private func paneDragOrigin(_ info: NSDraggingInfo) -> PaneDragOrigin {
+        guard let raw = info.draggingPasteboard.string(forType: FileClipboard.paneDragType) else { return .none }
+        let parts = raw.split(separator: ":")
+        guard parts.count == 2, let windowNumber = Int(parts[0]), let sourceIndex = Int(parts[1]) else {
+            return .foreign
+        }
+        // 别的窗口 / 独立目录窗口之间不接，避免跨窗口搬运
+        guard windowNumber == view.window?.windowNumber else { return .foreign }
+        // 自己拖自己：保持原来的「拖进本窗格文件夹」行为
+        guard sourceIndex != index else { return .none }
+        guard let source = delegate?.pane(at: sourceIndex) else { return .foreign }
+        return .pane(source)
+    }
+
+    /// 只接受落在文件列表区域：头部路径条、状态栏、窗格外一律取消
+    private func isPointInFileList(_ windowPoint: NSPoint) -> Bool {
+        let local = view.convert(windowPoint, from: nil)
+        return scrollView.frame.contains(local)
+    }
+
+    /// 跨窗格拖放的可放置判定；返回 nil 表示这次拖拽与跨窗格无关，交给原来的逻辑
+    private func validatePaneDrag(_ info: NSDraggingInfo) -> NSDragOperation? {
+        let origin = paneDragOrigin(info)
+        switch origin {
+        case .none:
+            return nil
+        case .foreign:
+            setPaneDropHighlight(false)
+            return []
+        case .pane(let source):
+            paneDragActive = true
+            guard isPointInFileList(info.draggingLocation) else {
+                setPaneDropHighlight(false)
+                return []
+            }
+            guard PaneMoveGeometry.canMove(from: source, to: self) else {
+                setPaneDropHighlight(false)
+                statusLabel.stringValue = L("源窗格与目标窗格是同一个目录，不需要移动")
+                return []
+            }
+            setPaneDropHighlight(true)
+            let copying = NSEvent.modifierFlags.contains(.option)
+            statusLabel.stringValue = copying
+                ? L("松开即复制到“\(displayedDirectoryName)”")
+                : L("松开即移动到“\(displayedDirectoryName)” · 按住 ⌥ 为复制")
+            return copying ? .copy : .move
+        }
+    }
+
+    /// 目标窗格目录名（根目录时 lastPathComponent 是空串）
+    private var displayedDirectoryName: String {
+        let name = currentURL.lastPathComponent
+        return name.isEmpty ? currentURL.path : name
+    }
+
+    private func setPaneDropHighlight(_ on: Bool) {
+        if on {
+            paneDropHighlightView.applyLayerBackground(NSColor.controlAccentColor, alpha: 0.08)
+            paneDropHighlightView.applyLayerBorder(NSColor.controlAccentColor, alpha: 0.9)
+        }
+        paneDropHighlightView.isHidden = !on
+        if !on { paneDragActive = false }
+    }
+
+    /// 松手：跨窗格拖放一律落到目标窗格的当前目录，再交给「移动到相邻窗格」的引擎
+    private func acceptPaneDrop(_ info: NSDraggingInfo, from source: PaneViewController) -> Bool {
+        let urls = (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+        guard !urls.isEmpty else { return false }
+        let copying = NSEvent.modifierFlags.contains(.option)
+        setPaneDropHighlight(false)
+        endDropTracking()
+        // 引擎会弹冲突确认与进度窗，先退出拖放回调再跑，避免在拖拽会话里开模态循环
+        DispatchQueue.main.async { [weak self, weak source] in
+            guard let self, let source else { return }
+            if copying {
+                let results = FileOperations.copyItems(urls, into: self.currentURL, move: false)
+                self.refresh()
+                results.first.map { self.select(url: $0) }
+                self.flashStatus(results.isEmpty
+                                 ? L("没有需要复制的项目")
+                                 : L("已复制 \(results.count) 个项目到“\(self.displayedDirectoryName)”"))
+            } else {
+                self.delegate?.pane(source, moveItems: urls, toPane: self.index)
+            }
+        }
+        return true
     }
 
     /// 供图标视图判断是否落在文件夹 item 上
@@ -3127,6 +3316,11 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     /// 拖动经过时点亮目标文件夹（与「被选中」同样的蓝色），并更新状态栏提示；
     /// 传 nil 表示离开 / 松手，全部恢复
     func updateDropTarget(atWindowPoint point: NSPoint?) {
+        // 跨窗格拖放：只亮整块文件区，不去点亮文件夹行（跨窗格一律落到目标窗格的当前目录）
+        if paneDragActive {
+            setDropTarget(index: nil)
+            return
+        }
         let index = point.flatMap { dropTargetIndex(atWindowPoint: $0) }
         setDropTarget(index: index)
         updateDropHint(index.map { displayedItems[$0].url })
@@ -3167,8 +3361,11 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 结束或离开拖放：取消目标文件夹的点亮
     func clearDropTarget() {
+        let hadPaneHighlight = paneDragActive || !paneDropHighlightView.isHidden
         setDropTarget(index: nil)
+        setPaneDropHighlight(false)
         updateDropHint(nil)
+        if hadPaneHighlight { refreshStatus() }
     }
 
     /// 把目标文件夹的图格 / 行画成选中样式；先前那个同时复原
@@ -3212,6 +3409,15 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 整个窗格级别的拖放处理：落到指定目录（图标视图落在文件夹上时传入该文件夹）
     func handleExternalDrop(_ info: NSDraggingInfo, into destination: URL) -> Bool {
+        switch paneDragOrigin(info) {
+        case .pane(let source):
+            return acceptPaneDrop(info, from: source)
+        case .foreign:
+            setPaneDropHighlight(false)
+            return false
+        case .none:
+            break
+        }
         let pasteboard = info.draggingPasteboard
         let urls = (pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
         guard !urls.isEmpty else { return false }
@@ -3224,6 +3430,15 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     private func performDrop(info: NSDraggingInfo, row: Int) -> Bool {
+        switch paneDragOrigin(info) {
+        case .pane(let source):
+            return acceptPaneDrop(info, from: source)
+        case .foreign:
+            setPaneDropHighlight(false)
+            return false
+        case .none:
+            break
+        }
         let pasteboard = info.draggingPasteboard
         let urls = (pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
         guard !urls.isEmpty else { return false }
@@ -3333,7 +3548,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
         guard indexPath.item < displayedItems.count else { return nil }
         (collectionView as? IconCollectionView)?.dragDidStart = true
-        return displayedItems[indexPath.item].url.dragPasteboardItem
+        return FinderDragItem(displayedItems[indexPath.item].url,
+                              marker: (FileClipboard.paneDragType, paneDragMarker))
     }
 
     /// 本次从本窗格拖出去的文件，拖动结束时补做“同窗格内拖进文件夹”要用
@@ -3407,6 +3623,15 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     func collectionView(_ collectionView: NSCollectionView, acceptDrop draggingInfo: NSDraggingInfo, indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool {
         endDropTracking()
+        switch paneDragOrigin(draggingInfo) {
+        case .pane(let source):
+            return acceptPaneDrop(draggingInfo, from: source)
+        case .foreign:
+            setPaneDropHighlight(false)
+            return false
+        case .none:
+            break
+        }
         let urls = (draggingInfo.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
         guard !urls.isEmpty else { return false }
         var destination = currentURL
@@ -3462,6 +3687,7 @@ private extension NSMenu {
 extension PaneViewController {
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: NSDraggingInfo, proposedIndexPath proposedDropIndexPath: AutoreleasingUnsafeMutablePointer<IndexPath>, dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
         // 落在文件夹图格上时用 .on（放进文件夹）；落在别处按“放到当前目录”处理
+        if let paneOperation = validatePaneDrag(draggingInfo) { return paneOperation }
         let index = proposedDropIndexPath.pointee.item
         if index < displayedItems.count, displayedItems[index].isDirectory {
             proposedDropOperation.pointee = .on

@@ -240,6 +240,7 @@ enum AppSettings {
     private static let sidebarKey = "qspacelite.sidebarVisible"
     private static let sidebarCapacityModeKey = "qspacelite.sidebarCapacityMode"
     private static let previewPanelKey = "qspacelite.previewPanelExpanded"
+    private static let findScopeKey = "qspacelite.findScope"
     private static let previewPanelEnabledKey = "qspacelite.previewPanelEnabled"
     private static let previewPanelHeightKey = "qspacelite.previewPanelHeight"
     private static let languageKey = "qspacelite.language"
@@ -409,6 +410,17 @@ enum AppSettings {
     static var showHiddenFiles: Bool {
         get { defaults.bool(forKey: hiddenKey) }
         set { defaults.set(newValue, forKey: hiddenKey) }
+    }
+
+    /// 查找面板上次使用的范围（0 当前目录 / 1 含子目录 / 2 按内容），下次打开沿用
+    static var findScope: Int {
+        get {
+            let value = defaults.object(forKey: findScopeKey) as? Int ?? 0
+            return max(0, min(2, value))
+        }
+        set {
+            defaults.set(max(0, min(2, newValue)), forKey: findScopeKey)
+        }
     }
 
     /// 隐藏常用后缀名：对常见类型（图片 / 音视频 / 压缩包 / 文档 / 安装包）隐藏扩展名。
