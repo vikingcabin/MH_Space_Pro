@@ -7,7 +7,7 @@ import AppKit
 /// 压缩/解压面板或压缩包浏览窗口存在时显示一个 7-Zip 图标；点击该图标时
 /// 通知主 App 把对应窗口置前，窗口关闭后助手自动退出。
 final class SevenZipDockIcon {
-    private static let closeName = Notification.Name("MH_Space_ProSevenZipDockClose")
+    private static let closeName = Notification.Name("MHSpaceProSevenZipDockClose")
     private static let windows = NSHashTable<NSWindow>.weakObjects()
     private static var helperRunning = false
     private static var focusTimer: Timer?
@@ -15,7 +15,7 @@ final class SevenZipDockIcon {
 
     /// 助手与宿主共用的聚焦标记（DistributedNotification 在模态循环里收不到）
     static var focusMarkerURL: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("mh_space_pro-sevenzip-focus.request")
+        FileManager.default.temporaryDirectory.appendingPathComponent("mhspacepro-sevenzip-focus.request")
     }
 
     /// 在主 App 启动时安装“聚焦 7-Zip 窗口”的轮询（.common 模式在模态弹窗期间也会触发）

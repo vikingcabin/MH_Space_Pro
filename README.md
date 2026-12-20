@@ -2,7 +2,7 @@
 
 为 macOS 打造的多窗格文件管理器：一个窗口里并排浏览多个目录，内置 7-Zip 压缩与归档浏览、批量重命名、截图标注和 SMB（NAS）挂载。
 
-- 版本：1.5.0（版本号自 1.0 起重新计数）
+- 版本：1.6.0（版本号自 1.0 起重新计数）
 - 要求：**macOS 26.0 及以上**，**仅 Apple Silicon（arm64）**（内置 `7zz` 为 arm64 可执行文件）
 - 分发：`dist/` 与 `build/` 下的 DMG，同时发布到 GitHub Releases
 - 构建方式：`swiftc` 一次性编译，无 Xcode 工程、无第三方依赖
@@ -204,14 +204,16 @@ MH Space Pro/
 
 | 内容 | 位置 |
 | --- | --- |
-| 偏好设置 | `UserDefaults` 域 `legacy.bundle.id`，键前缀 `qspacelite.` |
+| 偏好设置 | `UserDefaults` 域 `io.github.vikingcabin.mhspacepro`，键前缀 `qspacelite.` |
 | 目录大小缓存 | `~/Library/Application Support/MH Space Pro/` |
-| NAS 挂载点 | `~/Library/Application Support/MH Space Pro/NASMounts/` |
-| NAS 密码 | 钥匙串，服务名 `legacy.bundle.id.nas` |
+| NAS 挂载点 | `~/Library/Application Support/MHSpace.NAS/`（每个共享一个子目录） |
+| NAS 密码 | 钥匙串，服务名 `io.github.vikingcabin.mhspacepro.nas` |
 | 日志 | `~/Library/Logs/MH Space Pro/` |
-| 登录项 | `~/Library/LaunchAgents/legacy.bundle.id.startup.plist` |
+| 登录项 | `~/Library/LaunchAgents/io.github.vikingcabin.mhspacepro.startup.plist` |
 
-从更早的版本升级时，`LegacyMigration` 会在首次启动把旧域设置、数据目录、NAS 钥匙串条目搬过来，只执行一次。
+从更早的版本升级时，`LegacyMigration` 会在首次启动把旧偏好域（`legacy.bundle.id`、`legacy.bundle.id.early`）的设置与数据目录搬过来，并把旧的 `MH_Space_Pro/NASMounts` 挂载点卸载清理，只执行一次。
+
+NAS 密码不随包标识迁移：换标识后钥匙串服务名是新的，之前没存过 NAS 密码的机器不受影响；存过的需要在偏好设置里重新输入一次。
 
 ---
 
@@ -229,7 +231,7 @@ MH Space Pro/
 ./release-dmg.sh 1.2.2    # 打包 DMG（dist/ 与 build/ 各一份）并创建/更新 GitHub Release
 ```
 
-产物：`dist/MH_Space_Pro-<版本>-macos-arm64.dmg`，同时复制一份到 `build/`。Release 存在则覆盖资产与说明，可反复执行。
+产物：`dist/MHSpacePro-<版本>-macos-arm64.dmg`，同时复制一份到 `build/`。Release 存在则覆盖资产与说明，可反复执行。
 
 Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最低 macOS 26.0**。
 
@@ -242,6 +244,13 @@ Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最
 ## 更新日志
 
 > 完整、逐条的历史记录见 [CHANGELOG.md](CHANGELOG.md)，这里只保留摘要。
+
+### 1.6.0
+
+- 包标识改为 `io.github.vikingcabin.mhspacepro`（原来是 `legacy.bundle.id`），7-Zip Dock 助手同步为 `.sevenzipdock`；登录项标签、钥匙串服务名、通知名、临时目录、粘贴板类型一并改到新名字下。
+- 命名规范化：全项目去掉 `mh_space_pro` 这类下划线写法，统一 `mhspacepro` / `MHSpacePro`；DMG 产物改名为 `MHSpacePro-<版本>-macos-arm64.dmg`。
+- NAS 挂载根目录改为 `~/Library/Application Support/MHSpace.NAS/`，旧的 `MH_Space_Pro/NASMounts` 在首次启动时卸载并清掉。
+- 首次启动自动迁移旧偏好域与旧数据目录，迁移完写标记，不重复执行。
 
 ### 1.5.0
 

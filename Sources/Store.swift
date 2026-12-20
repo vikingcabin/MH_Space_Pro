@@ -864,14 +864,14 @@ private extension Array {
 }
 
 extension Notification.Name {
-    static let mhSpaceProAppearanceChanged = Notification.Name("mh_space_pro.appearanceChanged")
-    static let mhSpaceProCustomPathsChanged = Notification.Name("mh_space_pro.customPathsChanged")
-    static let mhSpaceProSidebarCapacityModeChanged = Notification.Name("mh_space_pro.sidebarCapacityModeChanged")
-    static let mhSpaceProShortcutChanged = Notification.Name("mh_space_pro.shortcutChanged")
-    static let mhSpaceProScreenshotSaved = Notification.Name("mh_space_pro.screenshotSaved")
-    static let mhSpaceProLayoutChanged = Notification.Name("mh_space_pro.layoutChanged")
-    static let mhSpaceProUndoStackChanged = Notification.Name("mh_space_pro.undoStackChanged")
-    static let mhSpaceProUndoSettingsChanged = Notification.Name("mh_space_pro.undoSettingsChanged")
-    static let mhSpaceProSelectAllShortcutChanged = Notification.Name("mh_space_pro.selectAllShortcutChanged")
-    static let mhSpaceProLanguageChanged = Notification.Name("mh_space_pro.languageChanged")
+    static let mhSpaceProAppearanceChanged = Notification.Name("mhspacepro.appearanceChanged")
+    static let mhSpaceProCustomPathsChanged = Notification.Name("mhspacepro.customPathsChanged")
+    static let mhSpaceProSidebarCapacityModeChanged = Notification.Name("mhspacepro.sidebarCapacityModeChanged")
+    static let mhSpaceProShortcutChanged = Notification.Name("mhspacepro.shortcutChanged")
+    static let mhSpaceProScreenshotSaved = Notification.Name("mhspacepro.screenshotSaved")
+    static let mhSpaceProLayoutChanged = Notification.Name("mhspacepro.layoutChanged")
+    static let mhSpaceProUndoStackChanged = Notification.Name("mhspacepro.undoStackChanged")
+    static let mhSpaceProUndoSettingsChanged = Notification.Name("mhspacepro.undoSettingsChanged")
+    static let mhSpaceProSelectAllShortcutChanged = Notification.Name("mhspacepro.selectAllShortcutChanged")
+    static let mhSpaceProLanguageChanged = Notification.Name("mhspacepro.languageChanged")
 }

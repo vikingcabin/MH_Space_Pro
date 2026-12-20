@@ -165,7 +165,7 @@ enum IconCache {
     ]
 
     // 解码放大图是纯 CPU 活，多线程并行让一屏缩略图更快铺满
-    private static let thumbnailQueue = DispatchQueue(label: "mh_space_pro.thumbnail",
+    private static let thumbnailQueue = DispatchQueue(label: "mhspacepro.thumbnail",
                                                       qos: .userInitiated,
                                                       attributes: .concurrent)
     private static let thumbnailWorkers = DispatchSemaphore(value: 3)

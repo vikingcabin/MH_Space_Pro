@@ -1286,7 +1286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// 主窗口红叉关闭时改为隐藏，保留状态并继续常驻后台；
     /// 「新窗口打开」的独立窗口则真正关闭并释放，不影响主程序。
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if sender.identifier?.rawValue == "MH_Space_ProStandalone" {
+        if sender.identifier?.rawValue == "MHSpaceProStandalone" {
             return true
         }
         sender.orderOut(nil)
@@ -1295,7 +1295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow,
-              window.identifier?.rawValue == "MH_Space_ProStandalone" else { return }
+              window.identifier?.rawValue == "MHSpaceProStandalone" else { return }
         NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: window)
         controllers.removeValue(forKey: window)
     }
@@ -1336,7 +1336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
 
         if isStandalone {
-            window.identifier = NSUserInterfaceItemIdentifier("MH_Space_ProStandalone")
+            window.identifier = NSUserInterfaceItemIdentifier("MHSpaceProStandalone")
             // 相对主窗口错开一点，避免完全重叠
             if let mainWindow {
                 let base = mainWindow.frame

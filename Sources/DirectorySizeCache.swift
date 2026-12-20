@@ -12,7 +12,7 @@ enum DirectorySizeCache {
 
     private static let storeURL = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Library/Application Support/MH Space Pro/directory-sizes.plist")
-    private static let queue = DispatchQueue(label: "legacy.bundle.id.dirsizecache", qos: .utility)
+    private static let queue = DispatchQueue(label: "io.github.vikingcabin.mhspacepro.dirsizecache", qos: .utility)
     private static var entries: [String: Entry] = load()
 
     private static func load() -> [String: Entry] {

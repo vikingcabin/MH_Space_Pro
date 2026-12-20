@@ -311,7 +311,7 @@ final class ArchiveBrowserController: NSWindowController, NSTableViewDataSource,
     init(archive: URL) {
         self.archive = archive
         self.tempRoot = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("MH_Space_Pro-7z-view-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MHSpacePro-7z-view-\(UUID().uuidString)", isDirectory: true)
         self.rootURL = tempRoot
         self.currentURL = tempRoot
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 560),

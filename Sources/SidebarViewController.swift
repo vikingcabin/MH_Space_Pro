@@ -365,10 +365,9 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         }
 
         list.append(.header(L("位置")))
-        // NAS 挂载点在本 App 的 NASMounts 目录下，由下方 NAS 分支专门处理。
+        // NAS 挂载点在本 App 的 MHSpace.NAS 目录下，由下方 NAS 分支专门处理。
         // 通用卷列表必须排除它，否则残留挂载（配置已删除但卸载失败）会以磁盘身份出现。
-        let nasMountRoot = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("MH_Space_Pro/NASMounts", isDirectory: true).standardizedFileURL.path
+        let nasMountRoot = NASManager.mountRootURL.standardizedFileURL.path
         for volume in fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? [] {
             if volume.standardizedFileURL.path.hasPrefix(nasMountRoot + "/") { continue }
             let name = volume.lastPathComponent.isEmpty ? L("磁盘") : volume.lastPathComponent

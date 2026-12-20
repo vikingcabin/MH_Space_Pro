@@ -54,7 +54,7 @@
 	<key>CFBundleIconFile</key>
 	<string>MH Space Pro.icns</string>
 	<key>CFBundleIdentifier</key>
-	<string>legacy.bundle.id</string>
+	<string>io.github.vikingcabin.mhspacepro</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -67,9 +67,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.0</string>
+	<string>1.6.0</string>
 	<key>CFBundleVersion</key>
-	<string>1.5.0</string>
+	<string>1.6.0</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSHighResolutionCapable</key>

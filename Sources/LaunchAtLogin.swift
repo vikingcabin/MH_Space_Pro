@@ -5,7 +5,9 @@ import Darwin
 /// 直接启动已安装 App 的可执行文件并带 `--launch-background` 参数，
 /// 保证登录后完全隐藏到后台、不在 Dock 最小化区留下窗口缩略图。
 enum LaunchAtLogin {
-    static let label = "legacy.bundle.id.startup"
+    static let label = "io.github.vikingcabin.mhspacepro.startup"
+    /// 改名换包标识前的登录项标签，登录项页面与迁移逻辑要能把它们清掉
+    static let legacyLabels = ["legacy.bundle.id.startup", "legacy.bundle.id.early.startup"]
 
     static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
