@@ -104,6 +104,8 @@ final class IconCollectionView: NSCollectionView {
     var onActivate: (() -> Void)?
     /// 单击：索引、点击前是否已选中、点击位置（用于“再点一次文件名即重命名”）
     var onSingleClickItem: ((IndexPath, Bool, NSPoint) -> Void)?
+    /// 长按文件名（未拖动）：索引、按下位置
+    var onLongPressItem: ((IndexPath, NSPoint) -> Void)?
     var onContextMenu: ((NSEvent) -> Void)?
     /// 选择可能在一次鼠标/键盘事件里变化（单击、Shift、右键、框选），事件结束后统一刷新状态栏
     var onSelectionChanged: (() -> Void)?
@@ -165,6 +167,7 @@ final class IconCollectionView: NSCollectionView {
         let point = convert(event.locationInWindow, from: nil)
         let indexPath = indexPathForItem(at: point)
         let wasSelected = indexPath.map { selectionIndexes.contains($0.item) } ?? false
+        let wasSoleSelected = wasSelected && selectionIndexes.count == 1
         let shiftHeld = event.modifierFlags.contains(.shift)
         let commandHeld = event.modifierFlags.contains(.command)
         // 按下时窗口不在最前：本次点击可能是「从后台窗口拖文件出去」，先不置顶
@@ -193,6 +196,13 @@ final class IconCollectionView: NSCollectionView {
         }
 
         guard let indexPath else { return }
+        // 访达式改名手势一：在已选中的文件名上按住不放，松手即进入改名（拖动过的除外）
+        let pressDuration = ProcessInfo.processInfo.systemUptime - event.timestamp
+        if event.clickCount == 1, !shiftHeld, !dragDidStart,
+           wasSoleSelected, pressDuration >= renameHoldDelay {
+            onLongPressItem?(indexPath, point)
+            return
+        }
         if event.clickCount == 2 {
             onDoubleClickItem?(indexPath)
         } else if event.clickCount == 1, !shiftHeld {
@@ -239,11 +249,17 @@ final class SortAwareTableHeaderView: NSTableHeaderView {
     }
 }
 
+/// 访达式「按住文件名改名字」的按住时长阈值（秒）。
+/// 访达里选中一个文件后在名字上按住约半秒即进入改名，这里取同一量级，不再要求「隔一会儿再点」。
+let renameHoldDelay: TimeInterval = 0.5
+
 final class PaneTableView: NSTableView {
     var onActivate: (() -> Void)?
     var onDoubleClickRow: ((Int) -> Void)?
     /// 单击：行号、点击前该行是否已选中、点击位置（用于“再点一次文件名即重命名”）
     var onSingleClickRow: ((Int, Bool, NSPoint) -> Void)?
+    /// 长按文件名（未拖动）：行号、按下位置
+    var onLongPressRow: ((Int, NSPoint) -> Void)?
     var onContextMenu: ((NSEvent) -> Void)?
     /// 本次按下鼠标是否真的开始了拖拽（由拖拽数据源回调置位）
     var dragDidStart = false
@@ -289,6 +305,8 @@ final class PaneTableView: NSTableView {
         let point = convert(event.locationInWindow, from: nil)
         let clickedRow = row(at: point)
         let wasSelected = clickedRow >= 0 && selectedRowIndexes.contains(clickedRow)
+        // 按下瞬间是「唯一选中」的那一项，才允许长按/再点改名（多选时点击只收窄选中范围）
+        let wasSoleSelected = wasSelected && selectedRowIndexes.count == 1
         let shiftHeld = event.modifierFlags.contains(.shift)
         // 按下时窗口不在最前：本次点击可能是「从后台窗口拖文件出去」，先不置顶
         let delayedOrdering = orderingDelayed
@@ -311,6 +329,13 @@ final class PaneTableView: NSTableView {
         }
 
         guard clickedRow >= 0 else { return }
+        // 访达式改名手势一：在已选中的文件名上按住不放，松手即进入改名（拖动过的除外）
+        let pressDuration = ProcessInfo.processInfo.systemUptime - event.timestamp
+        if event.clickCount == 1, !shiftHeld, !dragDidStart,
+           wasSoleSelected, pressDuration >= renameHoldDelay {
+            onLongPressRow?(clickedRow, point)
+            return
+        }
         if event.clickCount == 2 {
             onDoubleClickRow?(clickedRow)
         } else if event.clickCount == 1, !shiftHeld {
@@ -835,14 +860,6 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private var inlineRenameLeft: CGFloat = 0
     private var inlineRenameWidth: CGFloat = 0
     private var inlineRenameFont: NSFont = NSFont.systemFont(ofSize: 13)
-    /// 上一次单击的落点：只有「同一项 + 两次都点在名字上 + 隔一小会儿」才认作重命名手势
-    private struct LastClick {
-        let target: Int      // 列表里是行号，图标视图里是 item，负数/空表示点的是空白
-        let onName: Bool     // 是否点在文件名区域
-        let time: Date
-    }
-    private var lastListClick: LastClick?
-    private var lastIconClick: LastClick?
     /// 改名框出现期间的两枚监听器：点框外即取消改名、切到别的 App 也取消
     private var renameClickMonitor: Any?
     private var renameAppResignObserver: NSObjectProtocol?
@@ -1195,6 +1212,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         tableView.onSingleClickRow = { [weak self] row, wasSelected, point in
             self?.handleRowRepeatClick(row: row, wasSelected: wasSelected, point: point)
         }
+        tableView.onLongPressRow = { [weak self] row, point in
+            self?.handleRowLongPress(row: row, point: point)
+        }
         tableView.onContextMenu = { [weak self] event in
             guard let self else { return }
             let point = self.tableView.convert(event.locationInWindow, from: nil)
@@ -1417,6 +1437,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         collectionView.onDoubleClickItem = { [weak self] indexPath in self?.openItem(at: indexPath.item) }
         collectionView.onSingleClickItem = { [weak self] indexPath, wasSelected, point in
             self?.handleItemRepeatClick(indexPath: indexPath, wasSelected: wasSelected, point: point)
+        }
+        collectionView.onLongPressItem = { [weak self] indexPath, point in
+            self?.handleItemLongPress(indexPath: indexPath, point: point)
         }
         collectionView.onActivate = { [weak self] in self?.activate() }
         collectionView.onSelectionChanged = { [weak self] in self?.refreshStatus() }
@@ -2551,27 +2574,14 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         }
     }
 
-    /// 慢速双击重命名（Windows 里叫 "slow double-click" / 隔一小会儿再点一次文件名）。
+    /// 访达的两种改名手势（都不需要「先等一会儿」）：
     ///
-    /// 规则（与访达一致，单击永远只负责选中）：
-    /// - 第一次单击：只选中，无论点的是不是已选中项，都不进入重命名；
-    /// - 隔一小会儿再点同一项的**名字**上：才进入重命名；
-    /// - 快速两次点击（在系统双击间隔内）仍是双击 → 打开文件。
+    /// 1. **按住文件名**：文件已被选中（唯一选中）时，在名字文字上按住约 0.5 秒再松手即进入改名；
+    ///    按住期间开始拖动就不算，仍按拖拽处理。
+    /// 2. **点文件名**：文件已被选中（唯一选中）时，点它的名字文字即进入改名。
+    ///    比系统双击更快的两次点击被 AppKit 判成双击（clickCount == 2）去打开文件，走不到这里。
     ///
-    /// 判断条件：上一笔点击落在**同一项**、且**两次都点在名字上**、上一笔点击时该项已选中，
-    /// 间隔介于「系统双击间隔 + 余量」与 5 秒之间。
-    /// 下限必须 >= 系统双击间隔，否则 AppKit 会把第二次点击判成 clickCount==2 直接打开，
-    /// 永远走不到重命名分支；上限 5 秒是给「点一下 → 想一下 → 再点名字」留的余地。
-    private func isSlowRenameClick(previous: LastClick?, target: Int, onName: Bool,
-                                   wasSelected: Bool, now: Date) -> Bool {
-        guard onName, wasSelected, let previous else { return false }
-        guard previous.target == target, previous.onName else { return false }
-        let delta = now.timeIntervalSince(previous.time)
-        // 用户实测「原来太灵敏」：下限抬到 0.9 秒（且至少比系统双击间隔多 0.3 秒），
-        // 目的是让「手快连点」永远只是选中，只有明确停顿一下再点字才进入改名。
-        let lowerBound = max(0.9, NSEvent.doubleClickInterval + 0.3)
-        return delta >= lowerBound && delta <= 5.0
-    }
+    /// 多选时点击只把选中范围收窄到该项，不触发改名；点在名字右侧空白、行尾也不算。
 
     /// 列表里必须点在文件名的**文字**上才算点中名字（整格、行尾空白都不算）
     private func isPointOnNameText(row: Int, point: NSPoint) -> Bool {
@@ -2584,34 +2594,41 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         return rect.insetBy(dx: -1, dy: -1).contains(point)
     }
 
-    /// 列表里的单击：先记下落点，满足慢速双击条件才重命名
+    /// 列表里的单击：点中「已经唯一选中的那一项的文件名」即进入改名（访达手势二）。
+    /// 多选状态下点击只收窄选中范围；刚刚拖拽过的不算（否则拖动释放会被误判成改名）。
     private func handleRowRepeatClick(row: Int, wasSelected: Bool, point: NSPoint) {
-        let now = Date()
-        let onName = row >= 0 && isPointOnNameText(row: row, point: point)
-        let previous = lastListClick
-        lastListClick = LastClick(target: row, onName: onName, time: now)
-        guard row >= 0, row < displayedItems.count else { return }
-        guard isSlowRenameClick(previous: previous, target: row, onName: onName,
-                                wasSelected: wasSelected, now: now) else { return }
+        guard row >= 0, row < displayedItems.count, wasSelected else { return }
+        guard !tableView.dragDidStart else { return }
+        guard isPointOnNameText(row: row, point: point) else { return }
+        guard tableView.selectedRowIndexes.count == 1,
+              tableView.selectedRowIndexes.contains(row) else { return }
         beginInlineRename(for: displayedItems[row].url)
     }
 
-    /// 图标视图里的单击：同上，额外要求点在该项文件名标签区域内
+    /// 列表里长按文件名：松手即改名（访达手势一）
+    private func handleRowLongPress(row: Int, point: NSPoint) {
+        guard row >= 0, row < displayedItems.count else { return }
+        guard isPointOnNameText(row: row, point: point) else { return }
+        beginInlineRename(for: displayedItems[row].url)
+    }
+
+    /// 图标视图里的单击：同上，额外要求点在该项文件名标签的文字上
     private func handleItemRepeatClick(indexPath: IndexPath, wasSelected: Bool, point: NSPoint) {
+        guard indexPath.item < displayedItems.count, wasSelected else { return }
+        guard !collectionView.dragDidStart else { return }
+        guard let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem,
+              iconItem.nameTextFrame(in: collectionView).contains(point) else { return }
+        guard collectionView.selectionIndexes.count == 1,
+              collectionView.selectionIndexes.contains(indexPath.item) else { return }
+        beginInlineRename(for: displayedItems[indexPath.item].url)
+    }
+
+    /// 图标视图里长按文件名：松手即改名
+    private func handleItemLongPress(indexPath: IndexPath, point: NSPoint) {
         guard indexPath.item < displayedItems.count else { return }
-        let item = indexPath.item
-        let now = Date()
-        let onName: Bool
-        if let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem {
-            onName = iconItem.nameTextFrame(in: collectionView).contains(point)
-        } else {
-            onName = false
-        }
-        let previous = lastIconClick
-        lastIconClick = LastClick(target: item, onName: onName, time: now)
-        guard isSlowRenameClick(previous: previous, target: item, onName: onName,
-                                wasSelected: wasSelected, now: now) else { return }
-        beginInlineRename(for: displayedItems[item].url)
+        guard let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem,
+              iconItem.nameTextFrame(in: collectionView).contains(point) else { return }
+        beginInlineRename(for: displayedItems[indexPath.item].url)
     }
 
     @objc func copySelected() { putSelectionOnPasteboard(move: false) }
