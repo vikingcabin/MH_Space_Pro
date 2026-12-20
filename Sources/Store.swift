@@ -239,6 +239,7 @@ enum AppSettings {
     private static let hideKnownExtensionsKey = "qspacelite.hideKnownExtensions"
     private static let sidebarKey = "qspacelite.sidebarVisible"
     private static let sidebarCapacityModeKey = "qspacelite.sidebarCapacityMode"
+    private static let previewPanelKey = "qspacelite.previewPanelExpanded"
     private static let languageKey = "qspacelite.language"
     private static let confirmTrashKey = "qspacelite.confirmTrash"
     private static let confirmDeleteKey = "qspacelite.confirmDelete"
@@ -418,6 +419,12 @@ enum AppSettings {
     static var sidebarVisible: Bool {
         get { defaults.object(forKey: sidebarKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: sidebarKey) }
+    }
+
+    /// 侧栏左下角迷你预览区是否展开，默认展开
+    static var previewPanelExpanded: Bool {
+        get { defaults.object(forKey: previewPanelKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: previewPanelKey) }
     }
 
     /// 侧边栏容量条显示剩余可用空间还是已使用空间，默认可用
@@ -874,4 +881,6 @@ extension Notification.Name {
     static let mhSpaceProUndoSettingsChanged = Notification.Name("mhspacepro.undoSettingsChanged")
     static let mhSpaceProSelectAllShortcutChanged = Notification.Name("mhspacepro.selectAllShortcutChanged")
     static let mhSpaceProLanguageChanged = Notification.Name("mhspacepro.languageChanged")
+    /// 窗格里的选中项发生变化（userInfo["urls"] 为 [URL]，object 为发出通知的窗格控制器）
+    static let mhSpaceProSelectionChanged = Notification.Name("mhspacepro.selectionChanged")
 }

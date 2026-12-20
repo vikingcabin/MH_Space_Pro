@@ -831,6 +831,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private var isApplyingColumnLayout = false
     /// 后台自动刷新：每 2 秒检查当前目录的修改时间，变化了才重新加载
     private var autoRefreshTimer: Timer?
+    private var stampCheckInFlight = false
     private var lastDirectoryStamp: Date?
     /// 整窗壁纸是否生效（生效时窗格背景透明，直接透出底层壁纸）
     private var workspaceWallpaperActive = false
@@ -898,11 +899,23 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         // 正在输入/编辑时不打断用户；窗口隐藏时也无需刷新
         guard view.window?.isVisible == true,
               inlineRenameField == nil,
-              !isPathBarEditing else { return }
-        let stamp = directoryStamp(currentURL)
-        guard stamp != lastDirectoryStamp else { return }
-        lastDirectoryStamp = stamp
-        refresh()
+              !isPathBarEditing,
+              !stampCheckInFlight else { return }
+        // 只读文件时间戳却要访问磁盘；外接 exFAT / 网络卷上 getxattr 可能阻塞数秒，
+        // 必须在后台线程取，否则主线程会被定时器拖住、窗口变成转圈无响应。
+        let target = currentURL
+        stampCheckInFlight = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let stamp = (try? FileManager.default.attributesOfItem(atPath: target.path)[.modificationDate]) as? Date
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.stampCheckInFlight = false
+                guard self.currentURL == target else { return }
+                guard stamp != self.lastDirectoryStamp else { return }
+                self.lastDirectoryStamp = stamp
+                self.refresh()
+            }
+        }
     }
 
     @objc private func screenshotSaved(_ notification: Notification) {
@@ -2955,6 +2968,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         refreshStatus()
+        // 供侧栏预览区跟随当前选中项（主界面只认激活窗格的这条通知）
+        notifySelectionChanged()
     }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
@@ -3231,10 +3246,20 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         refreshStatus()
+        notifySelectionChanged()
     }
 
     func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) {
         refreshStatus()
+        notifySelectionChanged()
+    }
+
+    /// 把当前选中项广播出去，侧栏预览区据此刷新
+    private func notifySelectionChanged() {
+        NotificationCenter.default.post(
+            name: .mhSpaceProSelectionChanged, object: self,
+            userInfo: ["urls": selectedURLs()]
+        )
     }
 
     func collectionView(_ collectionView: NSCollectionView, menuForEvent event: NSEvent) -> NSMenu? {

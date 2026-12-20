@@ -11,6 +11,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # 那个默认值是不存在的 macOS 大版本号，写进二进制与 Info.plist 会变成错误信息。
 DEPLOY_TARGET="arm64-apple-macosx26.0"
 swiftc -O -target "$DEPLOY_TARGET" -framework SystemConfiguration \
+    -framework AVFoundation -framework PDFKit -framework ImageIO -framework UniformTypeIdentifiers \
     "$ROOT"/Sources/*.swift -o "$APP/Contents/MacOS/MH Space Pro"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Assets/MH Space Pro.icns" "$APP/Contents/Resources/MH Space Pro.icns"

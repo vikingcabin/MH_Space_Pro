@@ -105,6 +105,10 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
             self, selector: #selector(layoutSettingChanged),
             name: .mhSpaceProLayoutChanged, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(paneSelectionChanged(_:)),
+            name: .mhSpaceProSelectionChanged, object: nil
+        )
     }
 
     deinit {
@@ -454,6 +458,15 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         activePane = pane
         updatePaneBorders()
         view.window?.title = windowTitle()
+        // 切换窗格时预览区跟着换到新窗格的选中项
+        sidebar.showPreview(urls: pane.selectedURLs())
+    }
+
+    /// 只有激活窗格的选中变化才影响侧栏预览，别的窗格静默忽略，避免串台
+    @objc private func paneSelectionChanged(_ note: Notification) {
+        guard let pane = note.object as? PaneViewController, pane === activePane else { return }
+        let urls = note.userInfo?["urls"] as? [URL] ?? []
+        sidebar.showPreview(urls: urls)
     }
 
     func paneDidChangeState(_ pane: PaneViewController) {

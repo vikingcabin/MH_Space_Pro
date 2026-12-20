@@ -197,6 +197,10 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     /// 侧边栏背景上的壁纸切片：与整窗壁纸同一坐标系，被侧栏边界裁切
     private let bleedView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "MH Space Pro")
+    /// 左下角迷你预览区：固定高度，独立于文件列表滚动
+    private let previewPanel = PreviewPanelView()
+    /// 最近一次传给预览区的选中项，窗口变大重新显示预览时用它恢复
+    private var lastPreviewURLs: [URL] = []
     private var entries: [Entry] = []
 
     override func loadView() {
@@ -213,6 +217,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     /// 浅色 / 深色切换后重新解析 layer 上已解析好的语义色
     func refreshAppearanceSensitiveColors() {
         view.applyLayerBackground(NSColor.windowBackgroundColor)
+        previewPanel.refreshColors()
         applyUIScale()
         view.needsDisplay = true
     }
@@ -227,6 +232,15 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         tableView.reloadData()
         tableView.headerView?.needsDisplay = true
         tableView.enclosingScrollView?.needsDisplay = true
+        previewPanel.applyScale()
+        view.needsLayout = true
+    }
+
+    /// 预览区跟随当前窗格的选中项；多选只报数量
+    func showPreview(urls: [URL]) {
+        lastPreviewURLs = urls
+        guard !previewPanel.isHidden else { return }
+        previewPanel.update(urls: urls)
     }
 
     private func installAppearanceObserver() {
@@ -312,6 +326,12 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         tableView.registerForDraggedTypes([.fileURL])
         scrollView.documentView = tableView
 
+        previewPanel.setExpanded(AppSettings.previewPanelExpanded, notify: false)
+        previewPanel.onToggleExpanded = { expanded in
+            AppSettings.previewPanelExpanded = expanded
+        }
+        view.addSubview(previewPanel)
+
         // 安装第三方软件时挂载的 DMG / 外接卷出现或消失后自动刷新侧边栏
         let workspaceCenter = NSWorkspace.shared.notificationCenter
         workspaceCenter.addObserver(self, selector: #selector(volumesChanged),
@@ -345,9 +365,25 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     override func viewDidLayout() {
         super.viewDidLayout()
         let height = view.bounds.height
-        titleLabel.frame = NSRect(x: 14, y: height - 34, width: max(1, view.bounds.width - 20), height: 30)
-        scrollView.frame = NSRect(x: 0, y: 0, width: view.bounds.width, height: max(0, height - 40))
-        tableView.frame = NSRect(x: 0, y: 0, width: view.bounds.width, height: max(0, height - 40))
+        let width = view.bounds.width
+        let scale = AppSettings.uiScale
+        titleLabel.frame = NSRect(x: 14, y: height - 34, width: max(1, width - 20), height: 30)
+
+        // 预览区固定在底部：展开时占固定高度，空间不够就整块隐藏（收起时只留一条标题栏）
+        let previewHeight = previewPanel.preferredHeight
+        let listMinimum: CGFloat = previewPanel.isExpanded ? 200 * scale : 140 * scale
+        let wasHidden = previewPanel.isHidden
+        let fits = height >= 40 + listMinimum + previewHeight
+        previewPanel.isHidden = !fits
+        let occupied = fits ? previewHeight : 0
+        previewPanel.frame = NSRect(x: 0, y: 0, width: width, height: previewHeight)
+        scrollView.frame = NSRect(x: 0, y: occupied, width: width, height: max(0, height - 40 - occupied))
+        tableView.frame = NSRect(x: 0, y: 0, width: width, height: max(0, height - 40 - occupied))
+
+        // 从「隐藏」恢复成「显示」时，把当前选中项补回去
+        if wasHidden, fits {
+            previewPanel.update(urls: lastPreviewURLs)
+        }
     }
 
     func rebuild() {
