@@ -801,8 +801,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // 改名换包标识后的一次性数据搬运：设置、App 支持目录、NAS 钥匙串、旧登录项
-        LegacyMigration.runIfNeeded()
         // 外观：默认深色（与原有观感一致），可在「外观」页改为浅色或跟随系统
         Theme.applyAppearance()
         // 触发一次右键菜单迁移，确保新版本新增的菜单项对老用户可见

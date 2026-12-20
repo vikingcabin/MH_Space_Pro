@@ -2,7 +2,7 @@
 
 为 macOS 打造的多窗格文件管理器：一个窗口里并排浏览多个目录，内置 7-Zip 压缩与归档浏览、批量重命名、截图标注和 SMB（NAS）挂载。
 
-- 版本：1.6.0（版本号自 1.0 起重新计数）
+- 版本：1.6.1（版本号自 1.0 起重新计数）
 - 要求：**macOS 26.0 及以上**，**仅 Apple Silicon（arm64）**（内置 `7zz` 为 arm64 可执行文件）
 - 分发：`dist/` 与 `build/` 下的 DMG，同时发布到 GitHub Releases
 - 构建方式：`swiftc` 一次性编译，无 Xcode 工程、无第三方依赖
@@ -190,7 +190,6 @@ MH Space Pro/
 │   ├── Store.swift           # 全部偏好设置读写（UserDefaults）
 │   ├── Localization.swift    # 中英文案映射
 │   ├── LaunchAtLogin.swift   # 登录项
-│   ├── LegacyMigration.swift # 旧版本数据迁移
 │   └── …
 ├── Helper/SevenZipDock/      # 压缩进度用的独立 Dock 图标助手
 ├── Assets/                   # App 图标与图标源集、7-Zip 类型图标
@@ -207,13 +206,11 @@ MH Space Pro/
 | 偏好设置 | `UserDefaults` 域 `io.github.vikingcabin.mhspacepro`，键前缀 `qspacelite.` |
 | 目录大小缓存 | `~/Library/Application Support/MH Space Pro/` |
 | NAS 挂载点 | `~/Library/Application Support/MHSpace.NAS/`（每个共享一个子目录） |
-| NAS 密码 | 钥匙串，服务名 `io.github.vikingcabin.mhspacepro.nas` |
+| NAS 密码 | 钥匙串，服务名 `MHSpace.NAS` |
 | 日志 | `~/Library/Logs/MH Space Pro/` |
 | 登录项 | `~/Library/LaunchAgents/io.github.vikingcabin.mhspacepro.startup.plist` |
 
-从更早的版本升级时，`LegacyMigration` 会在首次启动把旧偏好域（`legacy.bundle.id`、`legacy.bundle.id.early`）的设置与数据目录搬过来，并把旧的 `MH_Space_Pro/NASMounts` 挂载点卸载清理，只执行一次。
-
-NAS 密码不随包标识迁移：换标识后钥匙串服务名是新的，之前没存过 NAS 密码的机器不受影响；存过的需要在偏好设置里重新输入一次。
+本版本是当前发行线的第一个正式版本，不带任何历史标识的兼容代码：偏好设置只认自己的域，NAS 密码只认钥匙串服务名 `MHSpace.NAS`。
 
 ---
 
@@ -245,12 +242,12 @@ Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最
 
 > 完整、逐条的历史记录见 [CHANGELOG.md](CHANGELOG.md)，这里只保留摘要。
 
-### 1.6.0
+### 1.6.1
 
-- 包标识改为 `io.github.vikingcabin.mhspacepro`（原来是 `legacy.bundle.id`），7-Zip Dock 助手同步为 `.sevenzipdock`；登录项标签、钥匙串服务名、通知名、临时目录、粘贴板类型一并改到新名字下。
-- 命名规范化：全项目去掉 `mh_space_pro` 这类下划线写法，统一 `mhspacepro` / `MHSpacePro`；DMG 产物改名为 `MHSpacePro-<版本>-macos-arm64.dmg`。
-- NAS 挂载根目录改为 `~/Library/Application Support/MHSpace.NAS/`，旧的 `MH_Space_Pro/NASMounts` 在首次启动时卸载并清掉。
-- 首次启动自动迁移旧偏好域与旧数据目录，迁移完写标记，不重复执行。
+- 本版本作为发行线的首个正式版本重新发布，仓库不再保留任何更早版本的历史标识与兼容代码。
+- 包标识统一为 `io.github.vikingcabin.mhspacepro`，7-Zip Dock 助手为 `.sevenzipdock`；登录项标签、通知名、临时目录、粘贴板类型全部落在新名字下。
+- NAS 密码的钥匙串服务名定为 `MHSpace.NAS`，NAS 挂载根目录为 `~/Library/Application Support/MHSpace.NAS/`。
+- 去掉全部下划线写法，统一 `mhspacepro` / `MHSpacePro`；发布产物为 `MHSpacePro-<版本>-macos-arm64.dmg`。
 
 ### 1.5.0
 
@@ -295,7 +292,7 @@ Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最
 
 ### 1.0
 
-- 全项目更名为 **MH Space Pro**（仓库、包标识 `legacy.bundle.id`、可执行文件、资源、通知名、环境变量全部同步；旧名数据由 `LegacyMigration` 自动搬迁）。
+- 全项目更名为 **MH Space Pro**（仓库、App 名称、可执行文件、资源、通知名、环境变量全部同步）。
 - 应用图标改为紫色（与 QSpace 同色系）文件夹 + 白色 **MH** 字标，全套尺寸（16~1024）重新导出。
 - **移除光标主题功能**：不再修改系统鼠标指针，偏好设置中「光标」页与相关助手进程一并删除。
 - **移除自定义文件图标功能**：文件图标统一使用系统图标，偏好设置中「图标」页、内置 FileIcons 图标库与写入 Finder 图标的逻辑全部删除。

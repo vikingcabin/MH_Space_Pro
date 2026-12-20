@@ -19,7 +19,7 @@ struct NASMount: Codable, Equatable {
 
 /// Keychain 封装：把 NAS 密码存成 generic password，绝不进 UserDefaults。
 enum NASKeychain {
-    private static let service = "io.github.vikingcabin.mhspacepro.nas"
+    private static let service = "MHSpace.NAS"
 
     private static func read(account: String) -> String? {
         let query: [String: Any] = [
@@ -109,12 +109,6 @@ final class NASManager {
     static var mountRootURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
             .appendingPathComponent("MHSpace.NAS", isDirectory: true)
-    }
-
-    /// 换包标识 / 换命名之前的挂载根目录，只用于迁移时卸掉并清理残留
-    static var legacyMountRootURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("MH_Space_Pro/NASMounts", isDirectory: true)
     }
 
     /// 挂载点路径：放在应用自己的目录下（无需 /Volumes 的管理员权限），由侧边栏主动列出

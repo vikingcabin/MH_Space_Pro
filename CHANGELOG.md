@@ -11,24 +11,28 @@
 
 ---
 
-## [1.6.0] — 2026-12-20
+## [1.6.1] — 2026-12-20
+
+本版本作为发行线的首个正式版本发布：仓库与发行页不再保留更早版本的安装包、标签与历史标识，代码里也不再有面向旧标识的兼容分支。
 
 ### 变更（Changed）
 
-- **包标识**：`legacy.bundle.id` → `io.github.vikingcabin.mhspacepro`。主程序与 `Contents/Resources/SevenZipDock.app`（助手标识 `io.github.vikingcabin.mhspacepro.sevenzipdock`）一起改；`SevenZipDock/main.swift` 里按标识查找主 App 的逻辑同步更新。
-- **NAS 挂载根目录**：`~/Library/Application Support/MH_Space_Pro/NASMounts/` → `~/Library/Application Support/MHSpace.NAS/`，每个共享仍在该目录下占一个子目录。路径统一由 `NASManager.mountRootURL` 提供，侧边栏过滤与孤儿挂载清理都走同一处。
-- **钥匙串服务名**：`io.github.vikingcabin.mhspacepro.nas`。旧服务名下的密码不做搬迁，需要时在偏好设置里重新输入一次。
+- **包标识**：`io.github.vikingcabin.mhspacepro`，内置 7-Zip Dock 助手为 `io.github.vikingcabin.mhspacepro.sevenzipdock`；`SevenZipDock/main.swift` 按标识查找主 App 的判断同步更新。
+- **NAS 挂载根目录**：`~/Library/Application Support/MHSpace.NAS/`，每个共享一个子目录。路径统一由 `NASManager.mountRootURL` 提供，侧边栏过滤与孤儿挂载清理都走同一处。
+- **NAS 密码钥匙串服务名**：`MHSpace.NAS`（短、好记，与挂载根目录同名）。
 - **登录项标签**：`io.github.vikingcabin.mhspacepro.startup`。
 - **命名规范化**：全项目去掉下划线写法。通知名 `mhspacepro.*`、目录大小缓存域 `io.github.vikingcabin.mhspacepro.dirsizecache`、缩略图缓存键 `mhspacepro.thumbnail`、截图临时文件前缀 `mhspacepro_screen_`、7-Zip 临时目录 `MHSpacePro-7z-*`、窗口标识 `MHSpaceProStandalone`、通知 `MHSpaceProSevenZipDockClose`、焦点请求 `mhspacepro-sevenzip-focus.request`、粘贴板类型 `com.mhspacepro.archivebrowser.drag`。
-- **DMG 产物命名**：`dist/MHSpacePro-<版本>-macos-arm64.dmg`（原来是 `MH_Space_Pro-...`），`release-dmg.sh` 默认版本改 1.6.0。
+- **发布产物命名**：`MHSpacePro-<版本>-macos-arm64.dmg`。
 
-### 新增（Added）
+### 移除（Removed）
 
-- `LegacyMigration` 重写：首次启动按顺序把 `legacy.bundle.id`、`legacy.bundle.id.early` 两个旧域的自定义键搬进新域（已有的键不覆盖），把 `XSpace` 数据目录搬成 `MH Space Pro`，bootout 并删除旧登录项，卸载并清理旧的 `MH_Space_Pro/NASMounts` 残留，最后写标记 `mhspacepro.migratedFromLegacy`，只执行一次。
+- 删除 `LegacyMigration`：不再搬运任何旧偏好域、旧数据目录、旧登录项、旧 NAS 挂载目录。
+- 删除键串里的历史标识常量与旧挂载根路径，程序内不再出现旧标识字样。
+- 发布历史归零：更早的 Release、标签与 DMG 全部撤下，本版本是唯一入口。
 
 ### 修复（Fixed）
 
-- 启动期不再做钥匙串批量读取。原方案会在 `applicationDidFinishLaunching` 里同步询问钥匙串，遇到系统权限提示会把启动流程卡住（无窗口）。现在钥匙串只在真正挂载 NAS 时才访问。
+- 启动流程不同步读取钥匙串。原方案会在 `applicationDidFinishLaunching` 里询问钥匙串，遇到系统权限提示会把启动卡住（无窗口）；现在只在真正挂载 NAS 时才访问。
 
 ---
 
@@ -161,7 +165,7 @@
 
 ### 变更
 
-- **全项目更名为 MH Space Pro**：仓库、App 名称、包标识（`legacy.bundle.id`）、可执行文件、资源文件、通知名、环境变量、偏好设置域名全部同步；旧版本遗留的用户数据由 `LegacyMigration` 自动搬迁，不会因为改名丢配置。
+- **全项目更名为 MH Space Pro**：仓库、App 名称、包标识、可执行文件、资源文件、通知名、环境变量、偏好设置域名全部同步；旧版本遗留的用户数据由 `LegacyMigration` 自动搬迁，不会因为改名丢配置。
 
 ### 新增
 

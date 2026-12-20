@@ -6,8 +6,6 @@ import Darwin
 /// 保证登录后完全隐藏到后台、不在 Dock 最小化区留下窗口缩略图。
 enum LaunchAtLogin {
     static let label = "io.github.vikingcabin.mhspacepro.startup"
-    /// 改名换包标识前的登录项标签，登录项页面与迁移逻辑要能把它们清掉
-    static let legacyLabels = ["legacy.bundle.id.startup", "legacy.bundle.id.early.startup"]
 
     static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
