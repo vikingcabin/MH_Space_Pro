@@ -3,6 +3,7 @@
 为 macOS 打造的多窗格文件管理器：一个窗口里并排浏览多个目录，内置 7-Zip 压缩与归档浏览、批量重命名、截图标注和 SMB（NAS）挂载。
 
 - 版本：1.9.0（版本号自 1.0 起重新计数）
+- 下载：<https://github.com/vikingcabin/MH_Space_Pro/releases/latest>（最新 DMG，与 Release 页所列 SHA-256 对应）
 - 要求：**macOS 26.0 及以上**，**仅 Apple Silicon（arm64）**（内置 `7zz` 为 arm64 可执行文件）
 - 分发：`dist/` 与 `build/` 下的 DMG，同时发布到 GitHub Releases
 - 构建方式：`swiftc` 一次性编译，无 Xcode 工程、无第三方依赖
