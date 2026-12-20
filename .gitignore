@@ -20,8 +20,6 @@ DerivedData/
 *.mobileprovision
 
 # Release binaries
-MH_Space_Pro-*.zip
-MH_Space_Pro-*.dmg
 
 # 隐私：绝不提交个人截图 / 私人文件（仓库只放程序本身）
 Screenshot*.png
@@ -34,7 +32,5 @@ Snipaste*.png
 *.heic
 *.numbers
 *.pages
-MH_Space_Pro-*.zip
 MHSpacePro-*.zip
-MH_Space_Pro-*.dmg
 MHSpacePro-*.dmg

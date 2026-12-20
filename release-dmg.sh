@@ -41,7 +41,7 @@ body = (
     "**变更**\n"
     "- **包标识**：`io.github.vikingcabin.mhspacepro`，内置 7-Zip Dock 助手为 `io.github.vikingcabin.mhspacepro.sevenzipdock`。\n"
     "- **NAS**：密码存钥匙串服务名 `MHSpace.NAS`，挂载根目录 `~/Library/Application Support/MHSpace.NAS/`，每个共享一个子目录。\n"
-    "- **命名规范化**：去掉 `mh_space_pro` 这类下划线写法，统一 `mhspacepro` / `MHSpacePro`；通知名、临时目录、粘贴板类型、窗口标识、DMG 产物名一并改到新写法。\n"
+    "- **命名规范化**：去掉带下划线的旧写法，统一 `mhspacepro` / `MHSpacePro`；通知名、临时目录、粘贴板类型、窗口标识、DMG 产物名一并改到新写法。\n"
     "- **登录项**：标签为 `io.github.vikingcabin.mhspacepro.startup`。\n\n"
     "**移除**\n"
     "- 不再包含任何旧标识的兼容与迁移代码，程序内不出现旧标识字样；旧偏好域、旧数据目录、旧登录项、旧 NAS 挂载目录都不再被读取。\n\n"
