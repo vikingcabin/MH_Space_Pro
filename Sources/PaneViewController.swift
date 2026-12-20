@@ -699,10 +699,17 @@ final class IconCollectionViewItem: NSCollectionViewItem {
         iconImageView.image = image
     }
 
-    /// 文件名区域（转换到指定视图坐标），用于判断是否点在名字上 / 定位重命名输入框
+    /// 文件名区域（转换到指定视图坐标），用于定位重命名输入框
     func nameLabelFrame(in ancestor: NSView) -> NSRect {
         guard isViewLoaded else { return .zero }
         return nameLabel.convert(nameLabel.bounds, to: ancestor)
+    }
+
+    /// 文件名**文字本身**占用的矩形（转换到指定视图坐标）：
+    /// 只有点在字上才算点中名字，右侧空白、标签两端的留白都不算
+    func nameTextFrame(in ancestor: NSView) -> NSRect {
+        guard isViewLoaded else { return .zero }
+        return nameLabel.convert(textGlyphRect(in: nameLabel), to: ancestor)
     }
 
     private func updateHighlight() {
@@ -836,6 +843,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
     private var lastListClick: LastClick?
     private var lastIconClick: LastClick?
+    /// 改名框出现期间的两枚监听器：点框外即取消改名、切到别的 App 也取消
+    private var renameClickMonitor: Any?
+    private var renameAppResignObserver: NSObjectProtocol?
     private let backgroundImageView = NSImageView()
     private let scrollView = PaneScrollView()
     private let tableView = PaneTableView()
@@ -2338,6 +2348,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         anchor.container.addSubview(field)
         inlineRenameField = field
         inlineRenameURL = url
+        installRenameDismissMonitor()
 
         view.window?.makeFirstResponder(field)
         if let editor = field.currentEditor() {
@@ -2433,6 +2444,37 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         editor.frame = field.convert(textRect, to: editorSuperview)
     }
 
+    /// 改名框出现期间盯住本 App 内的每一次鼠标按下：
+    /// 只要落点不在输入框内部（另一个文件、同一行后面、另一个窗格、同一窗口别的窗格/工具栏），
+    /// 立刻取消改名（还原原文件名），点击本身照常生效 —— 即变成正常选中，而不是挂着改名状态。
+    private func installRenameDismissMonitor() {
+        removeRenameDismissMonitor()
+        renameClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
+            guard let self, let field = self.inlineRenameField else { return event }
+            let pointInField = field.convert(event.locationInWindow, from: nil)
+            if !field.bounds.contains(pointInField) {
+                self.cancelInlineRename()
+            }
+            return event
+        }
+        // 切到别的 App（点到别的窗口、Dock、菜单栏）同样算「点到名字之外」
+        renameAppResignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.cancelInlineRename()
+        }
+    }
+
+    private func removeRenameDismissMonitor() {
+        if let monitor = renameClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            renameClickMonitor = nil
+        }
+        if let observer = renameAppResignObserver {
+            NotificationCenter.default.removeObserver(observer)
+            renameAppResignObserver = nil
+        }
+    }
+
     /// 提交（无参数版本供点击别处 / 导航时调用）
     func commitInlineRename() {
         guard let field = inlineRenameField else { return }
@@ -2442,6 +2484,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private func commitInlineRename(_ newName: String) {
         guard let field = inlineRenameField, let url = inlineRenameURL else { return }
         let hadFocus = (view.window?.firstResponder as? NSTextView)?.delegate as? NSTextField === field
+        removeRenameDismissMonitor()
         inlineRenameField = nil
         inlineRenameURL = nil
         inlineRenameOriginalLabel?.isHidden = false
@@ -2457,6 +2500,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func cancelInlineRename() {
         guard let field = inlineRenameField else { return }
         let hadFocus = (view.window?.firstResponder as? NSTextView)?.delegate as? NSTextField === field
+        removeRenameDismissMonitor()
         inlineRenameField = nil
         inlineRenameURL = nil
         inlineRenameOriginalLabel?.isHidden = false
@@ -2523,22 +2567,27 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         guard onName, wasSelected, let previous else { return false }
         guard previous.target == target, previous.onName else { return false }
         let delta = now.timeIntervalSince(previous.time)
-        let lowerBound = max(0.5, NSEvent.doubleClickInterval + 0.1)
+        // 用户实测「原来太灵敏」：下限抬到 0.9 秒（且至少比系统双击间隔多 0.3 秒），
+        // 目的是让「手快连点」永远只是选中，只有明确停顿一下再点字才进入改名。
+        let lowerBound = max(0.9, NSEvent.doubleClickInterval + 0.3)
         return delta >= lowerBound && delta <= 5.0
     }
 
-    /// 列表里点在同一行的「名称」列单元格上才算点在名字上
-    private func isPointOnNameCell(row: Int, point: NSPoint) -> Bool {
-        guard let nameIndex = tableView.tableColumns.firstIndex(where: { $0.identifier.rawValue == "name" }) else { return false }
-        let rowRect = tableView.rect(ofRow: row)
-        let columnRect = tableView.rect(ofColumn: nameIndex)
-        return rowRect.intersection(columnRect).contains(point)
+    /// 列表里必须点在文件名的**文字**上才算点中名字（整格、行尾空白都不算）
+    private func isPointOnNameText(row: Int, point: NSPoint) -> Bool {
+        guard displayedItems.indices.contains(row),
+              let nameIndex = tableView.tableColumns.firstIndex(where: { $0.identifier.rawValue == "name" }),
+              let cell = tableView.view(atColumn: nameIndex, row: row, makeIfNecessary: true) as? NSTableCellView,
+              let label = cell.textField else { return false }
+        let rect = label.convert(textGlyphRect(in: label), to: tableView)
+        // 容忍 1 pt：字边缘的抗锯齿像素也算点在字上
+        return rect.insetBy(dx: -1, dy: -1).contains(point)
     }
 
     /// 列表里的单击：先记下落点，满足慢速双击条件才重命名
     private func handleRowRepeatClick(row: Int, wasSelected: Bool, point: NSPoint) {
         let now = Date()
-        let onName = row >= 0 && isPointOnNameCell(row: row, point: point)
+        let onName = row >= 0 && isPointOnNameText(row: row, point: point)
         let previous = lastListClick
         lastListClick = LastClick(target: row, onName: onName, time: now)
         guard row >= 0, row < displayedItems.count else { return }
@@ -2554,7 +2603,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         let now = Date()
         let onName: Bool
         if let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem {
-            onName = iconItem.nameLabelFrame(in: collectionView).contains(point)
+            onName = iconItem.nameTextFrame(in: collectionView).contains(point)
         } else {
             onName = false
         }
@@ -3734,6 +3783,25 @@ final class PathBashField: NSTextField {
         }
         super.keyDown(with: event)
     }
+}
+
+/// 计算 NSTextField（含无边框标签、选中重命名框）里**文字字形**实际占用的矩形（字段自身坐标）。
+/// 用它把「点中名字」的命中区从整格缩到字本身：右侧空白、行尾、图标与文字之间的空隙都不算。
+func textGlyphRect(in field: NSTextField) -> NSRect {
+    let font = field.font ?? NSFont.systemFont(ofSize: 13)
+    let text = field.stringValue as NSString
+    let drawing = field.cell?.drawingRect(forBounds: field.bounds) ?? field.bounds
+    guard text.length > 0 else { return NSRect(x: drawing.minX, y: drawing.minY, width: 1, height: drawing.height) }
+    let measured = text.size(withAttributes: [.font: font])
+    let width = min(ceil(measured.width), drawing.width)
+    let height = min(ceil(measured.height), drawing.height)
+    var x = drawing.minX
+    switch field.alignment {
+    case .right:  x = drawing.maxX - width
+    case .center: x = drawing.minX + (drawing.width - width) / 2
+    default:      break
+    }
+    return NSRect(x: x, y: drawing.midY - height / 2, width: max(1, width), height: max(1, height))
 }
 
 /// 多行重命名时让文字始终贴在输入框顶部，多出的框体高度向下覆盖下一行图标
