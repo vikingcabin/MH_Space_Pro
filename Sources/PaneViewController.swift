@@ -101,6 +101,8 @@ final class PaneContainerView: NSView {    weak var pane: PaneViewController?
 
 final class IconCollectionView: NSCollectionView {
     var onDoubleClickItem: ((IndexPath) -> Void)?
+    /// 双击空白（不在任何图标上）：返回上一级
+    var onDoubleClickBlank: (() -> Void)?
     var onActivate: (() -> Void)?
     /// 单击：索引、点击前是否已选中、点击位置（用于“再点一次文件名即重命名”）
     var onSingleClickItem: ((IndexPath, Bool, NSPoint) -> Void)?
@@ -192,7 +194,14 @@ final class IconCollectionView: NSCollectionView {
             }
         }
 
-        guard let indexPath else { return }
+        guard let indexPath else {
+            // 双击空白（没点在任何一个图标上）：返回上一级。
+            // 刚刚拖拽过不算，避免拖完松手被当成双击。
+            if event.clickCount == 2, !dragDidStart {
+                onDoubleClickBlank?()
+            }
+            return
+        }
         if event.clickCount == 2 {
             onDoubleClickItem?(indexPath)
         } else if event.clickCount == 1, !shiftHeld {
@@ -242,6 +251,8 @@ final class SortAwareTableHeaderView: NSTableHeaderView {
 final class PaneTableView: NSTableView {
     var onActivate: (() -> Void)?
     var onDoubleClickRow: ((Int) -> Void)?
+    /// 双击空白（不在任何行上）：返回上一级
+    var onDoubleClickBlank: (() -> Void)?
     /// 单击：行号、点击前该行是否已选中、点击位置（用于“再点一次文件名即重命名”）
     var onSingleClickRow: ((Int, Bool, NSPoint) -> Void)?
     var onContextMenu: ((NSEvent) -> Void)?
@@ -358,7 +369,13 @@ final class PaneTableView: NSTableView {
             }
         }
 
-        guard clickedRow >= 0 else { return }
+        guard clickedRow >= 0 else {
+            // 双击行下方 / 行上方的空白：返回上一级。刚拖拽过不算。
+            if event.clickCount == 2, !dragDidStart {
+                onDoubleClickBlank?()
+            }
+            return
+        }
         if event.clickCount == 2 {
             onDoubleClickRow?(clickedRow)
         } else if event.clickCount == 1, !shiftHeld {
@@ -886,6 +903,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     /// 改名框出现期间的两枚监听器：点框外即取消改名、切到别的 App 也取消
     private var renameClickMonitor: Any?
     private var renameAppResignObserver: NSObjectProtocol?
+    /// 上一次因「点到改名框外面」而取消改名的时刻（systemUptime）。
+    /// 双击空白返回上一级要避开它：否则用户想退出改名，两次点击却把人带去了上一级目录。
+    private var renameDismissedAt: TimeInterval = 0
     private let backgroundImageView = NSImageView()
     private let scrollView = PaneScrollView()
     private let tableView = PaneTableView()
@@ -1240,6 +1260,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         fitDocumentView(tableView)
         tableView.onActivate = { [weak self] in self?.activate() }
         tableView.onDoubleClickRow = { [weak self] row in self?.openItem(at: row) }
+        tableView.onDoubleClickBlank = { [weak self] in self?.handleBlankDoubleClick() }
         tableView.onSingleClickRow = { [weak self] row, wasSelected, point in
             self?.handleRowRepeatClick(row: row, wasSelected: wasSelected, point: point)
         }
@@ -1463,6 +1484,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         collectionView.setDraggingSourceOperationMask([.move, .copy], forLocal: true)
         collectionView.setDraggingSourceOperationMask(.copy, forLocal: false)
         collectionView.onDoubleClickItem = { [weak self] indexPath in self?.openItem(at: indexPath.item) }
+        collectionView.onDoubleClickBlank = { [weak self] in self?.handleBlankDoubleClick() }
         collectionView.onSingleClickItem = { [weak self] indexPath, wasSelected, point in
             self?.handleItemRepeatClick(indexPath: indexPath, wasSelected: wasSelected, point: point)
         }
@@ -1890,6 +1912,17 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         navigate(to: parent)
     }
 
+    /// 双击文件列表（列表 / 图标视图都算）的空白处 → 返回上一级。
+    /// - 跳转只走 goUp()，和 ⌘↑、工具栏「向上」是同一条路径，历史和按钮状态都跟着更新。
+    /// - 根目录没有上级：goUp() 自己会拦住，这里不弹提示。
+    /// - 开关在偏好设置 → 常规「双击空白处返回上一级」，默认开启；关掉即完全回到旧行为。
+    /// - 刚刚因为点空白退出改名的那一下不算（见 renameDismissedAt），避免「退出改名」被当成「回上级」。
+    private func handleBlankDoubleClick() {
+        guard AppSettings.blankDoubleClickGoesUp else { return }
+        guard ProcessInfo.processInfo.systemUptime - renameDismissedAt > 0.6 else { return }
+        goUp()
+    }
+
     func canGoBack() -> Bool { historyIndex > 0 }
     func canGoForward() -> Bool { historyIndex < historyStack.count - 1 }
 
@@ -2285,7 +2318,66 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         open(url: displayedItems[index].url)
     }
 
+    /// Finder 替身的解析结果：target 与 error 二选一
+    private struct AliasLookup {
+        var target: URL?
+        var error: String?
+    }
+
+    /// 是 Finder 替身就返回解析结果（目标是 nil 时 error 说明原因）；不是替身返回 nil。
+    /// 符号链接不走这里：它在文件系统层已经是链接，原有逻辑本来就能正确进入。
+    private func aliasLookup(_ url: URL) -> AliasLookup? {
+        guard (try? url.resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true else { return nil }
+        do {
+            let target = try URL(resolvingAliasFileAt: url, options: [.withoutUI])
+            return AliasLookup(target: target, error: nil)
+        } catch {
+            return AliasLookup(target: nil, error: error.localizedDescription)
+        }
+    }
+
+    /// 双击替身：目标是目录就在本窗格跳过去；是应用就启动；是普通文件就进它所在目录并选中它。
+    /// 破替身（目标已删除、所在卷未挂载）明确报错，不再把「双击」丢给访达。
+    private func openAlias(target: URL?, aliasName: String, failure: String?) {
+        let missing = L("该替身指向的项目不存在")
+        guard let target else {
+            Dialog.alert(title: L("替身无法解析"),
+                         message: "\(aliasName)：\(failure ?? missing)",
+                         window: view.window)
+            return
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory) else {
+            Dialog.alert(title: L("替身无法解析"),
+                         message: "\(aliasName)：\(missing)",
+                         window: view.window)
+            return
+        }
+        let isApp = isDirectory.boolValue && target.pathExtension.lowercased() == "app"
+        if isDirectory.boolValue, !isApp {
+            navigate(to: target)
+            return
+        }
+        if isApp {
+            let configuration = NSWorkspace.OpenConfiguration()
+            NSWorkspace.shared.open(target, configuration: configuration) { [weak self] _, error in
+                guard let error else { return }
+                DispatchQueue.main.async {
+                    Dialog.alert(title: L("无法打开"),
+                                 message: "\(target.lastPathComponent)：\(error.localizedDescription)",
+                                 window: self?.view.window)
+                }
+            }
+            return
+        }
+        revealInPane(target)
+    }
+
     private func open(url: URL) {
+        if let alias = aliasLookup(url) {
+            openAlias(target: alias.target, aliasName: url.lastPathComponent, failure: alias.error)
+            return
+        }
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
         let isAppBundle = url.pathExtension.lowercased() == "app"
@@ -2501,6 +2593,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             guard let self, let field = self.inlineRenameField else { return event }
             let pointInField = field.convert(event.locationInWindow, from: nil)
             if !field.bounds.contains(pointInField) {
+                self.renameDismissedAt = ProcessInfo.processInfo.systemUptime
                 self.cancelInlineRename()
             }
             return event

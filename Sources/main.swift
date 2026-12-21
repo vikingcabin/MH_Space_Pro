@@ -2204,10 +2204,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         sidebar.state = AppSettings.sidebarVisible ? .on : .off
         let previewPanelToggle = NSButton(checkboxWithTitle: L("显示侧栏预览区"),
                                           target: self, action: #selector(togglePreviewPanelCheckbox(_:)))
-        previewPanelToggle.frame = NSRect(x: controlX, y: 300, width: checkW * 2 + colGap, height: 22)
+        previewPanelToggle.frame = NSRect(x: controlX, y: 300, width: checkW, height: 22)
         previewPanelToggle.state = AppSettings.previewPanelEnabled ? .on : .off
         previewPanelToggle.toolTip = L("关闭后侧边栏不再显示左下角的文件预览框，拖动预览区顶部边缘可调整它的高度。")
-        [hidden, confirm, confirmDelete, sidebar, previewPanelToggle].forEach { view.addSubview($0) }
+        let blankDoubleClick = NSButton(checkboxWithTitle: L("双击空白处返回上一级"),
+                                        target: self, action: #selector(toggleBlankDoubleClickCheckbox(_:)))
+        blankDoubleClick.frame = NSRect(x: controlX + checkW + colGap, y: 300, width: checkW, height: 22)
+        blankDoubleClick.state = AppSettings.blankDoubleClickGoesUp ? .on : .off
+        blankDoubleClick.toolTip = L("在文件列表的空白处（不在任何文件上）双击，回到当前目录的上一级。列表与图标视图同时生效，默认开启。")
+        [hidden, confirm, confirmDelete, sidebar, previewPanelToggle, blankDoubleClick].forEach { view.addSubview($0) }
 
         // 卡片三：快速访问（y 16...276，高 260）
         view.addSubview(SettingCardView(frame: NSRect(x: cardX, y: 16, width: cardW, height: 260)))
@@ -2747,6 +2752,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc private func togglePreviewPanelCheckbox(_ sender: NSButton) {
         AppSettings.previewPanelEnabled = sender.state == .on
+    }
+
+    @objc private func toggleBlankDoubleClickCheckbox(_ sender: NSButton) {
+        AppSettings.blankDoubleClickGoesUp = sender.state == .on
     }
 
     @objc private func changeSidebarCapacityMode(_ sender: NSPopUpButton) {

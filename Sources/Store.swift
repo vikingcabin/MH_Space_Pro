@@ -237,6 +237,7 @@ enum AppSettings {
     private static let legacyCustomPathsKey = "qspacelite.customPaths"   // 旧版只存自定义路径，仅用于迁移
     private static let hiddenKey = "qspacelite.showHiddenFiles"
     private static let hideKnownExtensionsKey = "qspacelite.hideKnownExtensions"
+    private static let blankDoubleClickUpKey = "qspacelite.blankDoubleClickUp"
     private static let sidebarKey = "qspacelite.sidebarVisible"
     private static let sidebarCapacityModeKey = "qspacelite.sidebarCapacityMode"
     private static let previewPanelKey = "qspacelite.previewPanelExpanded"
@@ -428,6 +429,13 @@ enum AppSettings {
     static var hideKnownExtensions: Bool {
         get { defaults.object(forKey: hideKnownExtensionsKey) as? Bool ?? false }
         set { defaults.set(newValue, forKey: hideKnownExtensionsKey) }
+    }
+
+    /// 双击文件列表的空白处返回上一级（列表与图标视图共用这一个开关）。
+    /// 默认开启；关掉后双击空白不再导航，其余行为不变。
+    static var blankDoubleClickGoesUp: Bool {
+        get { defaults.object(forKey: blankDoubleClickUpKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: blankDoubleClickUpKey) }
     }
 
     static var sidebarVisible: Bool {
