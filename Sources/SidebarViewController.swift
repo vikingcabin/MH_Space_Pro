@@ -312,6 +312,9 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("sidebar"))
         column.width = 198
         tableView.addTableColumn(column)
+        // 侧边栏可以拖宽，列宽跟着表格宽度走，不留右侧空白
+        tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+        column.resizingMask = .autoresizingMask
         tableView.style = .sourceList
         // sourceList 样式自带一层随窗口前后台变化明暗的材质，
         // 会盖掉自绘的壁纸底色，所以让表格背景完全透明

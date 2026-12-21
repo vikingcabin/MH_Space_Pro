@@ -437,7 +437,11 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
 
     func splitView(_ splitView: NSSplitView, constrainMaxCoordinate proposedMaximumPosition: CGFloat, ofSubviewAt dividerIndex: Int) -> CGFloat {
         if splitView === outerSplit {
-            return sidebar.view.isHidden ? 0 : 280
+            // 侧边栏不再设固定的最大宽度：只保留「右侧内容区至少留 160」这一条，
+            // 往右拖多少由用户自己决定
+            guard !sidebar.view.isHidden else { return 0 }
+            let total = splitView.isVertical ? splitView.bounds.width : splitView.bounds.height
+            return max(280, total - 160)
         }
         let total = splitView.isVertical ? splitView.bounds.width : splitView.bounds.height
         return max(160, total - 160)

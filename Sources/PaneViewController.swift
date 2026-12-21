@@ -104,8 +104,6 @@ final class IconCollectionView: NSCollectionView {
     var onActivate: (() -> Void)?
     /// 单击：索引、点击前是否已选中、点击位置（用于“再点一次文件名即重命名”）
     var onSingleClickItem: ((IndexPath, Bool, NSPoint) -> Void)?
-    /// 长按文件名（未拖动）：索引、按下位置
-    var onLongPressItem: ((IndexPath, NSPoint) -> Void)?
     var onContextMenu: ((NSEvent) -> Void)?
     /// 选择可能在一次鼠标/键盘事件里变化（单击、Shift、右键、框选），事件结束后统一刷新状态栏
     var onSelectionChanged: (() -> Void)?
@@ -167,7 +165,6 @@ final class IconCollectionView: NSCollectionView {
         let point = convert(event.locationInWindow, from: nil)
         let indexPath = indexPathForItem(at: point)
         let wasSelected = indexPath.map { selectionIndexes.contains($0.item) } ?? false
-        let wasSoleSelected = wasSelected && selectionIndexes.count == 1
         let shiftHeld = event.modifierFlags.contains(.shift)
         let commandHeld = event.modifierFlags.contains(.command)
         // 按下时窗口不在最前：本次点击可能是「从后台窗口拖文件出去」，先不置顶
@@ -196,13 +193,6 @@ final class IconCollectionView: NSCollectionView {
         }
 
         guard let indexPath else { return }
-        // 访达式改名手势一：在已选中的文件名上按住不放，松手即进入改名（拖动过的除外）
-        let pressDuration = ProcessInfo.processInfo.systemUptime - event.timestamp
-        if event.clickCount == 1, !shiftHeld, !dragDidStart,
-           wasSoleSelected, pressDuration >= renameHoldDelay {
-            onLongPressItem?(indexPath, point)
-            return
-        }
         if event.clickCount == 2 {
             onDoubleClickItem?(indexPath)
         } else if event.clickCount == 1, !shiftHeld {
@@ -249,17 +239,11 @@ final class SortAwareTableHeaderView: NSTableHeaderView {
     }
 }
 
-/// 访达式「按住文件名改名字」的按住时长阈值（秒）。
-/// 访达里选中一个文件后在名字上按住约半秒即进入改名，这里取同一量级，不再要求「隔一会儿再点」。
-let renameHoldDelay: TimeInterval = 0.5
-
 final class PaneTableView: NSTableView {
     var onActivate: (() -> Void)?
     var onDoubleClickRow: ((Int) -> Void)?
     /// 单击：行号、点击前该行是否已选中、点击位置（用于“再点一次文件名即重命名”）
     var onSingleClickRow: ((Int, Bool, NSPoint) -> Void)?
-    /// 长按文件名（未拖动）：行号、按下位置
-    var onLongPressRow: ((Int, NSPoint) -> Void)?
     var onContextMenu: ((NSEvent) -> Void)?
     /// 本次按下鼠标是否真的开始了拖拽（由拖拽数据源回调置位）
     var dragDidStart = false
@@ -290,6 +274,54 @@ final class PaneTableView: NSTableView {
     /// 目录/排序变化时重置 Shift 锚点
     func resetShiftAnchor() { shiftAnchorRow = nil }
 
+    /// 列表的隔行底色（斑马纹）：底是纯白（深色下是深灰），奇数行（第 2、4、6…行）铺一条实心浅灰，
+    /// 两端圆角、左右各留 8pt，和 QSpace 的观感对齐。
+    /// - 底色与条带都是实心色，不再往窗格底上叠半透明色（叠出来会变成「灰 + 深灰」）。
+    /// - 条带高度直接取该行的 rect，所以文字在条带里正好居中；不再用「行高 + 行间距」推算，
+    ///   那样每条都会多出一个间距、越往下越偏，文字看着像没居中。
+    /// - 奇偶按**行号**判断（第 1 行永远白、第 2 行灰），不按坐标推算，滚动或重排都不会翻转。
+    /// - 行数不足时，空白区域接着同一节拍继续排条带，铺到可视区底部。
+    override func drawBackground(inClipRect dirtyRect: NSRect) {
+        super.drawBackground(inClipRect: dirtyRect)
+        let baseColor = Theme.color(dark: NSColor(srgbRed: 0.117, green: 0.117, blue: 0.117, alpha: 1),
+                                    light: NSColor.white,
+                                    appearance: effectiveAppearance)
+        let bandColor = Theme.color(dark: NSColor(srgbRed: 0.169, green: 0.169, blue: 0.169, alpha: 1),
+                                    light: NSColor(srgbRed: 0.957, green: 0.961, blue: 0.961, alpha: 1),
+                                    appearance: effectiveAppearance)
+        baseColor.setFill()
+        bounds.fill()
+        let step = rowHeight + intercellSpacing.height
+        guard step > 0, dirtyRect.height > 0 else { return }
+        let rows = numberOfRows
+        let top = rows > 0 ? rect(ofRow: 0).minY : 0
+        let bandInset: CGFloat = 8
+        let bandRadius: CGFloat = 8
+        let bandWidth = bounds.width - bandInset * 2
+        guard bandWidth > 0 else { return }
+        var index = max(0, Int(floor((dirtyRect.minY - top) / step)))
+        bandColor.setFill()
+        while true {
+            let bandY: CGFloat
+            let bandH: CGFloat
+            if index < rows {
+                let rowRect = rect(ofRow: index)
+                bandY = rowRect.minY
+                bandH = rowRect.height
+            } else {
+                bandY = top + CGFloat(index) * step
+                bandH = rowHeight
+            }
+            if bandY >= dirtyRect.maxY { break }
+            if index % 2 == 1, bandY + bandH > dirtyRect.minY {
+                let band = NSRect(x: bandInset, y: bandY, width: bandWidth, height: bandH)
+                NSBezierPath(roundedRect: band, xRadius: bandRadius, yRadius: bandRadius).fill()
+            }
+            index += 1
+            if index > rows + 500 { break }
+        }
+    }
+
     /// 拖到文件夹行上时点亮整行，并让状态栏提示去向；离开 / 松手后复原
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         pane?.beginDropTracking()
@@ -305,8 +337,6 @@ final class PaneTableView: NSTableView {
         let point = convert(event.locationInWindow, from: nil)
         let clickedRow = row(at: point)
         let wasSelected = clickedRow >= 0 && selectedRowIndexes.contains(clickedRow)
-        // 按下瞬间是「唯一选中」的那一项，才允许长按/再点改名（多选时点击只收窄选中范围）
-        let wasSoleSelected = wasSelected && selectedRowIndexes.count == 1
         let shiftHeld = event.modifierFlags.contains(.shift)
         // 按下时窗口不在最前：本次点击可能是「从后台窗口拖文件出去」，先不置顶
         let delayedOrdering = orderingDelayed
@@ -329,13 +359,6 @@ final class PaneTableView: NSTableView {
         }
 
         guard clickedRow >= 0 else { return }
-        // 访达式改名手势一：在已选中的文件名上按住不放，松手即进入改名（拖动过的除外）
-        let pressDuration = ProcessInfo.processInfo.systemUptime - event.timestamp
-        if event.clickCount == 1, !shiftHeld, !dragDidStart,
-           wasSoleSelected, pressDuration >= renameHoldDelay {
-            onLongPressRow?(clickedRow, point)
-            return
-        }
         if event.clickCount == 2 {
             onDoubleClickRow?(clickedRow)
         } else if event.clickCount == 1, !shiftHeld {
@@ -1205,15 +1228,20 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         if document.frame != frame { document.frame = frame }
     }
 
+    /// 列表所有行的总高度。文档视图高度一旦被写成「可见区高度」，超出的行就会被裁掉、
+    /// 滚动条也随之消失——拖动窗格分隔条把窗格改矮之后必现，所以同步尺寸时要拿它当下限。
+    private var listRowsHeight: CGFloat {
+        let rows = tableView.numberOfRows
+        guard rows > 0 else { return 0 }
+        return tableView.rect(ofRow: rows - 1).maxY
+    }
+
     private func configureTableView() {
         fitDocumentView(tableView)
         tableView.onActivate = { [weak self] in self?.activate() }
         tableView.onDoubleClickRow = { [weak self] row in self?.openItem(at: row) }
         tableView.onSingleClickRow = { [weak self] row, wasSelected, point in
             self?.handleRowRepeatClick(row: row, wasSelected: wasSelected, point: point)
-        }
-        tableView.onLongPressRow = { [weak self] row, point in
-            self?.handleRowLongPress(row: row, point: point)
         }
         tableView.onContextMenu = { [weak self] event in
             guard let self else { return }
@@ -1438,9 +1466,6 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         collectionView.onSingleClickItem = { [weak self] indexPath, wasSelected, point in
             self?.handleItemRepeatClick(indexPath: indexPath, wasSelected: wasSelected, point: point)
         }
-        collectionView.onLongPressItem = { [weak self] indexPath, point in
-            self?.handleItemLongPress(indexPath: indexPath, point: point)
-        }
         collectionView.onActivate = { [weak self] in self?.activate() }
         collectionView.onSelectionChanged = { [weak self] in self?.refreshStatus() }
         collectionView.onContextMenu = { [weak self] event in
@@ -1465,7 +1490,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         if isList {
             collectionView.removeFromSuperview()
             scrollView.documentView = tableView
-            fitDocumentView(tableView)
+            fitDocumentView(tableView, minimumHeight: listRowsHeight)
             lastListPaneWidth = 0
             updateListColumnWidthsIfNeeded(force: true)
             tableView.reloadData()
@@ -1619,7 +1644,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         if viewMode == .list {
             // 文档视图宽度必须取「滚动视图可见区（clip view）」，用 scrollView.bounds
             // 会把传统滚动条那 15pt 也算进去，内容比可见区宽，右侧一列会被裁掉。
-            fitDocumentView(tableView)
+            fitDocumentView(tableView, minimumHeight: listRowsHeight)
             updateListColumnWidthsIfNeeded()
         } else {
             fitDocumentView(collectionView,
@@ -2605,13 +2630,6 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         beginInlineRename(for: displayedItems[row].url)
     }
 
-    /// 列表里长按文件名：松手即改名（访达手势一）
-    private func handleRowLongPress(row: Int, point: NSPoint) {
-        guard row >= 0, row < displayedItems.count else { return }
-        guard isPointOnNameText(row: row, point: point) else { return }
-        beginInlineRename(for: displayedItems[row].url)
-    }
-
     /// 图标视图里的单击：同上，额外要求点在该项文件名标签的文字上
     private func handleItemRepeatClick(indexPath: IndexPath, wasSelected: Bool, point: NSPoint) {
         guard indexPath.item < displayedItems.count, wasSelected else { return }
@@ -2620,14 +2638,6 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
               iconItem.nameTextFrame(in: collectionView).contains(point) else { return }
         guard collectionView.selectionIndexes.count == 1,
               collectionView.selectionIndexes.contains(indexPath.item) else { return }
-        beginInlineRename(for: displayedItems[indexPath.item].url)
-    }
-
-    /// 图标视图里长按文件名：松手即改名
-    private func handleItemLongPress(indexPath: IndexPath, point: NSPoint) {
-        guard indexPath.item < displayedItems.count else { return }
-        guard let iconItem = collectionView.item(at: indexPath) as? IconCollectionViewItem,
-              iconItem.nameTextFrame(in: collectionView).contains(point) else { return }
         beginInlineRename(for: displayedItems[indexPath.item].url)
     }
 
