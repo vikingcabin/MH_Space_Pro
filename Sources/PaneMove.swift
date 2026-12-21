@@ -149,7 +149,7 @@ enum PaneMoveEngine {
 
     private enum Step {
         /// 复制一项到目标路径；replacing 表示目标已存在、需要在核对通过后替换
-        case copy(source: URL, destination: URL, replacing: Bool)
+        case copy(source: URL, destination: URL, replacing: Bool, size: Int64)
         /// 合并结束后，源文件夹若已空则删掉它
         case removeSourceFolderIfEmpty(URL)
     }
@@ -225,8 +225,9 @@ enum PaneMoveEngine {
             for step in steps {
                 if state.isCancelled { stop = true; break }
                 switch step {
-                case .copy(let source, let destination, let replacing):
-                    state.setCurrentFile(source.lastPathComponent, index: copied)
+                case .copy(let source, let destination, let replacing, let size):
+                    state.setCurrentFile(source.lastPathComponent, index: copied, total: size,
+                                         folder: isRealFolder(source))
                     do {
                         try copyVerified(source: source, destination: destination,
                                          replacing: replacing, state: state)
@@ -355,8 +356,9 @@ enum PaneMoveEngine {
         }
 
         private func appendCopy(source: URL, destination: URL, replacing: Bool) {
-            totalBytes += FileOperations.recursiveSize(of: source)
-            steps.append(.copy(source: source, destination: destination, replacing: replacing))
+            let size = FileOperations.recursiveSize(of: source)
+            totalBytes += size
+            steps.append(.copy(source: source, destination: destination, replacing: replacing, size: size))
         }
     }
 

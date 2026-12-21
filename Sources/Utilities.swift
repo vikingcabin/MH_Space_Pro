@@ -1995,7 +1995,8 @@ enum FileOperations {
                 var cancelled = false
                 for (index, plan) in plans.enumerated() {
                     if state.isCancelled { cancelled = true; break }
-                    state.setCurrentFile(plan.source.lastPathComponent, index: index)
+                    state.setCurrentFile(plan.source.lastPathComponent, index: index,
+                                         total: plan.size, folder: isPlainFolder(plan.source))
                     if !execute(plan, state: state) { cancelled = true; break }
                 }
                 doneLock.lock()
