@@ -2,7 +2,7 @@
 
 为 macOS 打造的多窗格文件管理器：一个窗口里并排浏览多个目录，内置 7-Zip 压缩与归档浏览、批量重命名、截图标注和 SMB（NAS）挂载。
 
-- 版本：1.12.5（版本号自 1.0 起重新计数）
+- 版本：1.13.0（版本号自 1.0 起重新计数）
 - 下载：<https://github.com/vikingcabin/MH_Space_Pro/releases/latest>（最新 DMG，与 Release 页所列 SHA-256 对应）
 - 要求：**macOS 26.0 及以上**，**仅 Apple Silicon（arm64）**（内置 `7zz` 为 arm64 可执行文件）
 - 分发：`dist/` 与 `build/` 下的 DMG，同时发布到 GitHub Releases
@@ -106,7 +106,7 @@
 - 内置 7-Zip 25.01（arm64），随包分发在 `Contents/Resources/7zz`。
 - 创建：7z（推荐）/ ZIP / TAR，压缩级别 0（存储）、1、3、5、7、9。
 - 解压：RAR、RAR5、ISO、CAB、ZST、ARJ、LZH、LHA、WIM 等常见格式均可解压。
-- 双击压缩包打开内置浏览窗口，像文件夹一样逐层进入；可从归档窗口把文件拖出。
+- 双击可解压压缩包（zip / rar / 7z / tar / gz / bz2 / xz / tgz 等）打开内置浏览窗：先用 `7zz l` 列条目虚拟浏览、不先整包解压，双击子目录逐层进入；表头可按名称 / 大小 / 类型 / 修改日期排序，再点切换升降序；底部支持「解压选中」「解压选中到其他文件夹」「全部解压到当前文件夹」；同名冲突可选替换 / 改名 / 取消，多条目自动收进包名文件夹、单顶层文件夹原样保留。`.dmg` / `.iso` 仍交系统关联程序处理。
 - 右键菜单提供「压缩」「解压到此处」，压缩时可在 Dock 中显示独立进度图标（`SevenZipDock` 助手进程）。
 - 偏好设置 → 7-ZIP → 文件关联：把常见压缩格式的默认打开方式指向 MH Space Pro。
 - 压缩与解压面板的口令框旁有「用已存密码」下拉，只列昵称，选中后把口令填进掩码框并在上方显示「使用：昵称」。口令来源见下方「压缩密码库」。
@@ -242,6 +242,8 @@ MH Space Pro/
 │   ├── Utilities.swift       # 文件操作引擎、截图与标注、哈希、壁纸渲染
 │   ├── BulkRename.swift / BulkRenameUI.swift
 │   ├── SevenZip.swift / SevenZipUI.swift / SevenZipDockIcon.swift
+│   ├── ArchiveBrowser.swift      # 压缩包内置预览浏览窗：虚拟目录树、表头排序、解压落盘与冲突处理
+│   ├── AboutWindow.swift         # 自定义关于窗：版本、第三方清单、内嵌许可弹窗
 │   ├── ArchivePasswordVault.swift  # 压缩密码库：加密文件、总锁、导出/导入
 │   ├── ArchivePasswordUI.swift     # 「压缩密码」偏好页与相关弹窗
 │   ├── QuickLookPreview.swift      # 空格快速查看：系统 QLPreviewPanel 的数据源与交互
@@ -339,9 +341,23 @@ Release 说明里固定写明运行要求：**仅 Apple Silicon（arm64）、最
 
 ---
 
+## 版权与第三方组件
+
+- **MH Space Pro 自身代码**：所有权利保留（All rights reserved），仓库未附带开源许可证；未经作者许可不得再分发。
+- **7-Zip / LZMA SDK**：Igor Pavlov，LGPL-2.1 或更高版本，其中 RAR 相关代码另受 unRAR license restriction 约束。官方源码包、`LICENSE.txt`、`unRarLicense.txt` 见 `Vendor/7zip/`；应用包内随附 `7zip-LICENSE.txt`、`unRar-License.txt`，关于窗的「第三方许可与免责声明」内嵌展示全文。
+- 其余系统框架（Foundation / AppKit / CommonCrypto 等）由 macOS 提供，不列入第三方清单。
+
+---
+
 ## 更新日志
 
 > 完整、逐条的历史记录见 [CHANGELOG.md](CHANGELOG.md)，这里只保留摘要。
+
+### 1.13.0
+
+- 扩展名一视同仁：`.app` 后缀同样受「隐藏已知扩展名」开关控制，开关关闭时所有文件后缀都显示；修复双击应用包时文件名一闪进入可编辑态再打开的闪烁。
+- 压缩包内置预览浏览窗：双击 zip / rar / 7z / tar / gz 等可解压格式先列条目虚拟浏览（不先整包解压），支持「解压选中 / 解压选中到其他文件夹 / 全部解压到当前文件夹」，同名冲突三选一，多条目自动收进包名文件夹、单顶层文件夹原样保留；浏览窗按钮与表格布局按主窗格风格对齐，类型列显示系统本地化类型；表头点击可按名称 / 大小 / 类型 / 修改日期排序，再点切换升降序；`.dmg` / `.iso` 仍交系统处理。
+- 关于窗改为自定义样式：图标、版本、第三方清单、内嵌许可声明弹窗，底部署名两行；年份区间首发年钉死 2026、结束年随当前年份自动推进。
 
 ### 1.12.5
 

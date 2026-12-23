@@ -69,7 +69,7 @@ struct FileItem: Identifiable, Hashable {
     ]
     let url: URL
     let name: String
-    /// 界面显示名称：应用程序包隐藏 .app 扩展名，例如“抖音.app”显示为“抖音”
+    /// 界面显示名称：是否隐藏后缀受「隐藏已知扩展名」开关控制；开关关闭时所有后缀（含 .app）都显示
     let displayName: String
     let isDirectory: Bool
     let size: Int64
@@ -96,9 +96,9 @@ struct FileItem: Identifiable, Hashable {
         // .app 虽然在系统里是目录（bundle），但在文件管理器中应作为“应用程序”而非文件夹处理
         let ext = url.pathExtension
         let isAppBundle = ext.lowercased() == "app"
-        // 隐藏常用后缀名：沿用“只隐藏常见类型”的规则，避免所有文件都去掉后缀、同名文件无法区分
-        let hidesExtension = isAppBundle
-            || (AppSettings.hideKnownExtensions && FileItem.hideableExtensions.contains(ext.lowercased()))
+        // 隐藏后缀只受「隐藏已知扩展名」开关控制，.app 与其他文件一视同仁
+        let hidesExtension = AppSettings.hideKnownExtensions
+            && FileItem.hideableExtensions.contains(ext.lowercased())
         self.displayName = hidesExtension ? (self.name as NSString).deletingPathExtension : self.name
         self.isDirectory = isDir.boolValue && !isAppBundle
 

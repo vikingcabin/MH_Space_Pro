@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 # 可传入版本号覆盖默认值：./release-dmg.sh 1.0.1
-VERSION="${1:-1.12.5}"
+VERSION="${1:-1.13.0}"
 TAG="v${VERSION}"
 REPO="vikingcabin/MH_Space_Pro"
 APP="build/MH Space Pro.app"

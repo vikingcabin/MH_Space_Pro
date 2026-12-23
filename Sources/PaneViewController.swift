@@ -116,6 +116,21 @@ final class IconCollectionView: NSCollectionView {
     private var orderingDelayed = false
     /// Windows 风格 Shift 连续多选的锚点（上一次普通点击的 item）
     private var shiftAnchorItem: Int?
+    /// 「再点一次文件名即改名」延迟定时器：快速双击打开文件时先取消，避免改名框闪一下
+    private var pendingRenameTimer: Timer?
+
+    private func cancelPendingRename() {
+        pendingRenameTimer?.invalidate()
+        pendingRenameTimer = nil
+    }
+
+    private func armPendingRename(_ indexPath: IndexPath, _ wasSelected: Bool, _ point: NSPoint) {
+        cancelPendingRename()
+        let path = indexPath, was = wasSelected, pt = point
+        pendingRenameTimer = Timer.scheduledTimer(withTimeInterval: NSEvent.doubleClickInterval, repeats: false) { [weak self] _ in
+            self?.onSingleClickItem?(path, was, pt)
+        }
+    }
 
     /// 第一次点击就选中文件：后台窗口收到鼠标按下时直接处理，不再被 AppKit 当作“仅激活窗口”吞掉
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -195,6 +210,7 @@ final class IconCollectionView: NSCollectionView {
         }
 
         guard let indexPath else {
+            cancelPendingRename()
             // 双击空白（没点在任何一个图标上）：返回上一级。
             // 刚刚拖拽过不算，避免拖完松手被当成双击。
             if event.clickCount == 2, !dragDidStart {
@@ -203,14 +219,16 @@ final class IconCollectionView: NSCollectionView {
             return
         }
         if event.clickCount == 2 {
+            cancelPendingRename()
             onDoubleClickItem?(indexPath)
         } else if event.clickCount == 1, !shiftHeld {
-            onSingleClickItem?(indexPath, wasSelected, point)
+            armPendingRename(indexPath, wasSelected, point)
         }
     }
 
     override func rightMouseDown(with event: NSEvent) {
         onActivate?()
+        cancelPendingRename()
         defer { onSelectionChanged?() }
         if let onContextMenu {
             onContextMenu(event)
@@ -262,6 +280,22 @@ final class PaneTableView: NSTableView {
     private var orderingDelayed = false
     /// Windows 风格 Shift 连续多选的锚点（上一次普通点击的行）
     private var shiftAnchorRow: Int?
+    /// 「再点一次文件名即改名」延迟定时器：快速双击打开文件时，先取消定时器，避免改名框闪一下
+    private var pendingRenameTimer: Timer?
+
+    private func cancelPendingRename() {
+        pendingRenameTimer?.invalidate()
+        pendingRenameTimer = nil
+    }
+
+    /// 把改名动作推迟到双击间隔之后；间隔内收到第二次单击（双击）即取消，不进入改名
+    private func armPendingRename(_ row: Int, _ wasSelected: Bool, _ point: NSPoint) {
+        cancelPendingRename()
+        let row = row, was = wasSelected, pt = point
+        pendingRenameTimer = Timer.scheduledTimer(withTimeInterval: NSEvent.doubleClickInterval, repeats: false) { [weak self] _ in
+            self?.onSingleClickRow?(row, was, pt)
+        }
+    }
 
     weak var pane: PaneViewController?
 
@@ -370,6 +404,7 @@ final class PaneTableView: NSTableView {
         }
 
         guard clickedRow >= 0 else {
+            cancelPendingRename()
             // 双击行下方 / 行上方的空白：返回上一级。刚拖拽过不算。
             if event.clickCount == 2, !dragDidStart {
                 onDoubleClickBlank?()
@@ -377,14 +412,16 @@ final class PaneTableView: NSTableView {
             return
         }
         if event.clickCount == 2 {
+            cancelPendingRename()
             onDoubleClickRow?(clickedRow)
         } else if event.clickCount == 1, !shiftHeld {
-            onSingleClickRow?(clickedRow, wasSelected, point)
+            armPendingRename(clickedRow, wasSelected, point)
         }
     }
 
     override func rightMouseDown(with event: NSEvent) {
         onActivate?()
+        cancelPendingRename()
         if let onContextMenu {
             onContextMenu(event)
         } else {
@@ -2387,6 +2424,18 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             return
         }
 
+        // 可解压格式进 MH 内置预览浏览窗；dmg / iso 等镜像仍走系统关联程序
+        if SevenZip.isPreviewableArchive(url) {
+            let browser = ArchiveBrowserController(archive: url, sourceDirectory: url.deletingLastPathComponent())
+            browser.onExtracted = { [weak self] resultURL in
+                guard let self else { return }
+                self.refresh()
+                self.select(url: resultURL)
+            }
+            browser.showWindow(nil)
+            return
+        }
+
         // 显式用 completion 拿到系统打开失败的原因，避免“双击没反应”
         let configuration = NSWorkspace.OpenConfiguration()
         NSWorkspace.shared.open(url, configuration: configuration) { [weak self] _, error in
@@ -2661,9 +2710,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         // 否则「IA-STP」会被保存成没有后缀的文件（.app 与 .mmap 都属于这种情况）
         let originalExtension = url.pathExtension
         let isApp = originalExtension.lowercased() == "app"
-        let hidesExtension = isApp
-            || (!originalExtension.isEmpty && AppSettings.hideKnownExtensions
-                && FileItem.hideableExtensions.contains(originalExtension.lowercased()))
+        let hidesExtension = !originalExtension.isEmpty && AppSettings.hideKnownExtensions
+            && FileItem.hideableExtensions.contains(originalExtension.lowercased())
         if isApp {
             if (name as NSString).pathExtension.lowercased() != "app" { name += ".app" }
         } else if hidesExtension, !originalExtension.isEmpty,
@@ -3174,13 +3222,18 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     @objc private func zipOpenArchive(_ sender: NSMenuItem) {
         guard let archive = zipURLs(from: sender).first else { return }
-        let browser = ArchiveBrowserController(archive: archive)
-        browser.showWindow(nil)
-        browser.open { ok, message in
-            if !ok {
-                Dialog.alert(title: L("打开压缩包失败"), message: message)
-            }
+        // dmg / iso 等镜像不进内置预览窗，交给系统关联程序
+        guard SevenZip.isPreviewableArchive(archive) else {
+            NSWorkspace.shared.open(archive)
+            return
         }
+        let browser = ArchiveBrowserController(archive: archive, sourceDirectory: archive.deletingLastPathComponent())
+        browser.onExtracted = { [weak self] resultURL in
+            guard let self else { return }
+            self.refresh()
+            self.select(url: resultURL)
+        }
+        browser.showWindow(nil)
     }
 
     @objc private func zipExtractFiles(_ sender: NSMenuItem) {

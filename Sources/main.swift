@@ -777,21 +777,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func openArchiveFromFinder(_ url: URL) {
         guard SevenZip.isArchive(url) else { return }
+        // dmg / iso 等镜像不进内置预览窗，仍交给系统关联程序处理
+        guard SevenZip.isPreviewableArchive(url) else {
+            NSWorkspace.shared.open(url)
+            return
+        }
         let now = Date()
         if let last = lastOpenedArchive, last.path == url.path,
            now.timeIntervalSince(last.at) < 3 { return }
         lastOpenedArchive = (url.path, now)
 
-        let browser = ArchiveBrowserController(archive: url)
-        browser.open { ok, message in
-            guard !ok else { return }
-            let alert = NSAlert()
-            alert.messageText = L("无法打开压缩包")
-            alert.informativeText = message.isEmpty ? L("7-Zip 无法读取该文件。") : message
-            alert.alertStyle = .warning
-            alert.icon = SevenZipIcon.archive
-            alert.runModal()
+        let browser = ArchiveBrowserController(archive: url, sourceDirectory: url.deletingLastPathComponent())
+        browser.onExtracted = { [weak self] resultURL in
+            guard let self else { return }
+            guard let pane = self.currentController().activePane else { return }
+            pane.refresh()
+            pane.select(url: resultURL)
         }
+        browser.showWindow(nil)
     }
 
     /// 用户从系统设置返回时，自动刷新权限状态并补装 HID 层监听（无需重启 App）
@@ -1676,24 +1679,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     /// 版本号（Info.plist 的 CFBundleShortVersionString）
-    static var appVersion: String {
-        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
-        return "\(short)（Build \(build)）"
-    }
+    static var appVersion: String { AppInfo.version }
 
     @objc func showAbout() {
-        Dialog.alert(
-            title: "MH Space Pro",
-            message: """
-            一个 Mac 上轻量级别的多窗口文件管理器。
-            集成了截图与 7-ZIP 功能。
-            版本 \(Self.appVersion)
-
-            使用的第三方项目代码 / 参考：
-            · 7-Zip / LZMA SDK — Igor Pavlov（LGPL-2.1+）
-            """
-        )
+        AboutWindow.show()
     }
 
     @objc func showHelp() {

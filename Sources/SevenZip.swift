@@ -47,6 +47,15 @@ enum SevenZip {
         return ["tar.gz", "tar.bz2", "tar.xz"].contains { lower.hasSuffix($0) }
     }
 
+    /// 双击仍交给系统处理的镜像格式（DMG / ISO），不进内置预览窗
+    static let systemHandledExtensions: Set<String> = ["dmg", "iso"]
+
+    /// 可进 MH 内置预览浏览窗的压缩包；其余归档双击走系统关联程序
+    static func isPreviewableArchive(_ url: URL) -> Bool {
+        guard isArchive(url) else { return false }
+        return !systemHandledExtensions.contains(url.pathExtension.lowercased())
+    }
+
     struct RunResult {
         let stdout: String
         let stderr: String
@@ -93,27 +102,36 @@ enum SevenZip {
     }
 
     static func list(_ archive: URL, password: String = "") -> [Entry] {
+        listDetailed(archive, password: password).entries
+    }
+
+    /// 列条目并返回错误信息：表头加密 / 口令错误时 entries 为空、error 非空
+    static func listDetailed(_ archive: URL, password: String = "") -> (entries: [Entry], error: String?) {
         var args = ["l", "-slt", "-y"]
         if !password.isEmpty { args.append("-p\(password)") }
         args.append(archive.path)
-        let output = run(args).stdout
+        let result = run(args)
         var entries: [Entry] = []
         var fields: [String: String] = [:]
 
         func flush() {
-            guard let path = fields["Path"], path != "--", !path.isEmpty else {
+            guard let path = fields["Path"], path != "--", !path.isEmpty,
+                  fields["Size"] != nil || fields["Folder"] != nil else {
+                // 描述块（Path = 压缩包自身，带 Type / Physical Size、无 Attributes）不算条目
                 fields.removeAll(); return
             }
+            let attributes = fields["Attributes"] ?? ""
+            let isDir = fields["Folder"] == "+" || attributes.first == "D"
             entries.append(Entry(
                 path: path,
-                isDirectory: fields["Folder"] == "+",
+                isDirectory: isDir,
                 size: Int64(fields["Size"] ?? "") ?? 0,
                 modified: fields["Modified"] ?? ""
             ))
             fields.removeAll()
         }
 
-        for rawLine in output.split(separator: "\n") {
+        for rawLine in result.stdout.split(separator: "\n") {
             let line = String(rawLine).trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty {
                 if !fields.isEmpty { flush() }
@@ -127,7 +145,16 @@ enum SevenZip {
             }
         }
         if !fields.isEmpty { flush() }
-        return entries
+
+        if entries.isEmpty {
+            let err = result.stderr.isEmpty ? result.stdout : result.stderr
+            let hint = err.lowercased()
+            if result.code != 0 || hint.contains("password") || hint.contains("encrypted") || hint.contains("wrong") {
+                return ([], err.isEmpty ? L("压缩包需要密码") : err)
+            }
+            return ([], result.stderr.isEmpty ? L("压缩包内容为空或无法读取") : result.stderr)
+        }
+        return (entries, nil)
     }
 
     // MARK: - 压缩
@@ -219,5 +246,16 @@ enum SevenZip {
         let result = extract(archive, to: session, password: password, paths: [path])
         guard result.ok else { return nil }
         return session.appendingPathComponent(path)
+    }
+
+    /// 解压到全新的临时暂存目录：浏览器先落暂存，再按收纳规则逐项处理冲突后搬进目标位置
+    static func extractToStaging(_ archive: URL, password: String, paths: [String]? = nil) -> URL? {
+        let temp = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("MHSpacePro-7z-stage-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let result = extract(archive, to: temp, password: password, paths: paths)
+        if result.ok { return temp }
+        try? FileManager.default.removeItem(at: temp)
+        return nil
     }
 }
