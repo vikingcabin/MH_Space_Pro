@@ -321,7 +321,7 @@ MH Space Pro/
 
 - 编译单位是 `Sources/*.swift` 全量 + `Helper/SevenZipDock/main.swift`，改一行也是全量编译（约 20 秒）。
 - 调试用环境变量：`MHSPACE_PREFS_TAB=general|shortcuts|layout|appearance|contextMenu|sevenZip|fileIcons|archivePassword` 可直接定位偏好设置页；`MHSPACE_VAULT_AUTOLOCK_SECONDS=<秒>` 只用于自动化验收缩短空闲上锁间隔（正常启动不会带，默认仍为 10 分钟）；命令行参数 `--launch-background` 模拟登录项后台启动。
-- 版本号统一改 `Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion`，同时更新 `release-dmg.sh` 里的 `VERSION` 默认值；版本号自 1.0 起。
+- 版本号改 `Info.plist` 的 `CFBundleShortVersionString`（对外主版本号，自 1.0 起计数），同时更新 `release-dmg.sh` 里的 `VERSION` 默认值；`CFBundleVersion` 单独作为构建号，当前为 `26-12-26`（发布当日）。关于窗的版本行统一显示为「版本 <主版本号>（Build <构建号>）」，两处都从 `Info.plist` 读，界面里不再硬编码第二份版本号。
 - 提交信息用约定式前缀（`feat:` / `fix:` / `refactor:` / `chore:`）+ 中文说明。
 - **隐私约定**：仓库只放程序本身（源码、图标、第三方组件、文档），**不得提交任何本机截图、个人文件、日志或用户数据**；`.gitignore` 已屏蔽常见截图命名（`Screenshot*` / `截屏*` / `屏幕快照*` / `CleanShot*` / `Snipaste*`）与 `.heic`、`.numbers`、`.pages`。
 

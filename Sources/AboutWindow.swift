@@ -73,7 +73,7 @@ final class AboutWindow: NSWindowController {
         y -= 52
 
         // 描述（左对齐，自动折行）
-        let description = NSTextField(wrappingLabelWithString: L("一个 Mac 上轻量级别的多窗格文件管理器。\n集成了截图与 7-Zip 功能。"))
+        let description = NSTextField(wrappingLabelWithString: L("一个 Mac 上轻量级的多窗格文件管理器，集成截图与 7-Zip 功能。"))
         description.font = .systemFont(ofSize: 13)
         description.alignment = .left
         description.frame = NSRect(x: margin, y: y - 56, width: contentWidth, height: 56)
@@ -111,30 +111,41 @@ final class AboutWindow: NSWindowController {
         y -= 40
 
         // 好按钮（整宽，强调色）
+        // 上移为底部三行签名让出空间：按钮 106~142，签名区 16~70，两者留 36pt 呼吸位
         let ok = NSButton(title: L("好"), target: self, action: #selector(closeAbout(_:)))
         ok.bezelStyle = .rounded
         ok.font = .boldSystemFont(ofSize: 14)
         ok.keyEquivalent = "\r"
-        ok.frame = NSRect(x: margin, y: 44, width: contentWidth, height: 36)
+        ok.frame = NSRect(x: margin, y: 106, width: contentWidth, height: 36)
         root.addSubview(ok)
 
-        // 底部署名两行（灰色居中）
+        // 底部三行（灰色居中）：版权 / 作者 / 免责声明
+        // 行高 18、行距 18，与 12pt 字号匹配；底部留 16pt，不贴窗口圆角
         let yearRange = Self.currentYear > Self.firstYear
             ? "\(Self.firstYear)–\(Self.currentYear)"
             : "\(Self.firstYear)"
-        let footer1 = NSTextField(labelWithString: L("Copyright © \(yearRange) vikingcabin"))
-        footer1.font = .systemFont(ofSize: 12)
-        footer1.alignment = .center
-        footer1.textColor = .secondaryLabelColor
-        footer1.frame = NSRect(x: margin, y: 24, width: contentWidth, height: 18)
-        root.addSubview(footer1)
+        let footerLineHeight: CGFloat = 18
 
-        let footer2 = NSTextField(labelWithString: "Author: vikingcabin on GitHub")
-        footer2.font = .systemFont(ofSize: 12)
-        footer2.alignment = .center
-        footer2.textColor = .secondaryLabelColor
-        footer2.frame = NSRect(x: margin, y: 6, width: contentWidth, height: 18)
-        root.addSubview(footer2)
+        let copyrightLine = NSTextField(labelWithString: L("Copyright © \(yearRange) vikingcabin"))
+        copyrightLine.font = .systemFont(ofSize: 12)
+        copyrightLine.alignment = .center
+        copyrightLine.textColor = .secondaryLabelColor
+        copyrightLine.frame = NSRect(x: margin, y: 52, width: contentWidth, height: footerLineHeight)
+        root.addSubview(copyrightLine)
+
+        let authorLine = NSTextField(labelWithString: L("作者：GitHub 上的vikingcabin"))
+        authorLine.font = .systemFont(ofSize: 12)
+        authorLine.alignment = .center
+        authorLine.textColor = .secondaryLabelColor
+        authorLine.frame = NSRect(x: margin, y: 34, width: contentWidth, height: footerLineHeight)
+        root.addSubview(authorLine)
+
+        let disclaimerLine = NSTextField(labelWithString: L("本程序按现状提供，不提供任何担保。"))
+        disclaimerLine.font = .systemFont(ofSize: 12)
+        disclaimerLine.alignment = .center
+        disclaimerLine.textColor = .secondaryLabelColor
+        disclaimerLine.frame = NSRect(x: margin, y: 16, width: contentWidth, height: footerLineHeight)
+        root.addSubview(disclaimerLine)
     }
 
     @objc private func closeAbout(_ sender: Any) {
