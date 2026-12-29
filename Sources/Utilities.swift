@@ -1757,21 +1757,34 @@ enum FileOperations {
     }
 
     /// 两个路径是否在同一卷。目标路径可能还不存在，所以用它的父目录判断。
-    private static func sameVolume(_ lhs: URL, _ rhsParent: URL) -> Bool {
+    static func sameVolume(_ lhs: URL, _ rhsParent: URL) -> Bool {
         var a = stat(), b = stat()
         guard stat(lhs.path, &a) == 0, stat(rhsParent.path, &b) == 0 else { return false }
         return a.st_dev == b.st_dev
     }
 
-    /// 根据是否同卷 / SMB 挂载点选择实现。
-    /// 同卷移动是目录项 rename，瞬间完成、不搬运字节；跨卷移动才需要流式复制后删除源。
-    /// 注意：以前只要带 progress state 就一律流式复制，导致同磁盘大文件「移动」实际变成复制，很慢。
+    /// 同一文件系统内的目录项改名，直接走 libc rename(2)。
+    /// 不用 FileManager.moveItem：它在 smbfs 上会误报「没有许可」。
+    /// rename 在本地卷与 SMB 挂载上都是服务端元数据操作——原子、不搬运字节，
+    /// 也不会在 NAS 上留下「删除」记录；失败时源与目标都保持原样。
+    @discardableResult
+    static func renameDirect(_ src: URL, to dst: URL) -> Bool {
+        src.withUnsafeFileSystemRepresentation { s in
+            dst.withUnsafeFileSystemRepresentation { d in
+                guard let s, let d else { return false }
+                return Darwin.rename(s, d) == 0
+            }
+        }
+    }
+
+    /// 移动统一入口：同卷先试改名，改名不成才复制后删源。
+    /// 同卷（含 SMB / AFP 等网络挂载）的移动是目录项 rename：瞬间完成、不搬运字节、
+    /// 不往服务端回收站写记录；跨卷才必须流式复制再删源。
+    /// 注意：以前只要带 progress state 就一律流式复制，导致同磁盘大文件「移动」实际变成复制；
+    /// SMB 挂载此前还被整段排除在 rename 之外，同卷移动会把数据整份下载再上传。
     static func moveOrCopy(_ src: URL, to dst: URL, move: Bool, state: CopyProgressState? = nil) throws {
-        if move && !isSMBPath(src) && !isSMBPath(dst) &&
-            sameVolume(src, dst.deletingLastPathComponent()) {
-            try FileManager.default.moveItem(at: src, to: dst)
-            // rename 不产生逐块进度，完成后一次性补齐，让进度窗直接到 100%
-            if let state { state.add(recursiveSize(of: dst)) }
+        if move && sameVolume(src, dst.deletingLastPathComponent()) && renameDirect(src, to: dst) {
+            // rename 没有逐块进度，也不再遍历目录树补百分比——网络卷上那次遍历才是真正的卡顿来源
             return
         }
         if state != nil || isSMBPath(dst) || isSMBPath(src) {
@@ -1922,19 +1935,18 @@ enum FileOperations {
                 destination = uniqueURL(for: destination)
             }
             if skip { continue }
-            // 去重项不搬运字节，大小为 0
-            let size = deduplicate ? 0 : recursiveSize(of: url)
+            // 去重项不搬运字节；同卷移动走 rename、同样不搬字节，两者都不必遍历目录树统计大小
+            let viaRename = effectiveMove && sameVolume(url, destination.deletingLastPathComponent())
+            let size = (deduplicate || viaRename) ? 0 : recursiveSize(of: url)
             plans.append(CopyPlan(source: url, destination: destination,
                                   deduplicate: deduplicate, overwrite: overwrite, size: size))
         }
 
         let totalBytes = plans.reduce(Int64(0)) { $0 + $1.size }
-        // 同卷、非 SMB 的文件移动是目录项 rename，不搬运字节：无论单文件/多文件、无论多大都静默。
-        // 文件夹移动仍保留进度窗（用户要求文件夹除外）。
+        // 同卷移动是目录项 rename，不搬运字节：单文件、多文件、整个文件夹，无论多大都静默。
+        // 网络挂载（SMB 等）同样适用——改名在服务端完成，不需要把数据下载再上传。
         let isInstantMove = effectiveMove && !plans.isEmpty &&
             plans.allSatisfy { plan in
-                !isPlainFolder(plan.source) &&
-                !isSMBPath(plan.source) && !isSMBPath(plan.destination) &&
                 sameVolume(plan.source, plan.destination.deletingLastPathComponent())
             }
         // 单个小文件（非文件夹）的复制/移动，即使跨卷也很快，同样静默执行。

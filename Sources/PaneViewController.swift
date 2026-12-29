@@ -13,6 +13,8 @@ protocol PaneDelegate: AnyObject {
     func paneMoveMenu(for pane: PaneViewController) -> PaneMoveMenuItem?
     /// 把项目移动到指定窗格
     func pane(_ pane: PaneViewController, moveItems urls: [URL], toPane index: Int)
+    /// 把项目移动到指定目录（拖到目标窗格路径栏的某一级时用）
+    func pane(_ pane: PaneViewController, moveItems urls: [URL], into destination: URL)
     /// 按索引取同一窗口里的窗格（鼠标拖放用来找回源窗格）
     func pane(at index: Int) -> PaneViewController?
 }
@@ -82,6 +84,12 @@ final class PaneContainerView: NSView {    weak var pane: PaneViewController?
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let pane else { return false }
         pane.clearDropTarget()
+        // 落在路径栏的某一级上：移到／复制到那一级（拖到上一级、上上级）
+        if let hit = pane.pathBarHit(atWindowPoint: sender.draggingLocation) {
+            let urls = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+            guard pane.canDrop(urls, into: hit.url) else { return false }
+            return pane.handleExternalDrop(sender, into: hit.url)
+        }
         // 落在文件夹上就放进该文件夹，否则落到当前目录
         let destination = pane.dropDestination(atWindowPoint: sender.draggingLocation)
         return pane.handleExternalDrop(sender, into: destination ?? pane.currentURL)
@@ -1159,6 +1167,10 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         headerView.addSubview(pathBarView)
 
         pathControl.font = NSFont.systemFont(ofSize: 12)
+        pathControl.hostPane = self
+        // 系统的路径控件自带一套处理 fileURL 拖放的行为，这里显式接管并覆盖，
+        // 否则它会抢在窗格之前把拖入的文件设成地址栏里的「新路径」
+        pathControl.registerForDraggedTypes([.fileURL])
         pathControl.target = self
         pathControl.action = #selector(pathControlClicked(_:))
         pathBarView.addSubview(pathControl)
@@ -3400,6 +3412,15 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     /// 整个窗格级别的拖放校验（用于容器视图接收非表格区域的拖放）
     func validateExternalDrop(_ info: NSDraggingInfo) -> NSDragOperation {
         if let paneOperation = validatePaneDrag(info) { return paneOperation }
+        // 压在路径栏的某一级上：目标是那一级目录，能不能放先在这里给出光标反馈
+        if let hit = pathBarHit(atWindowPoint: info.draggingLocation) {
+            let urls = (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+            hoveredDragURLs = urls
+            guard canDrop(urls, into: hit.url) else { return [] }
+            let copying = NSEvent.modifierFlags.contains(.option)
+                || info.draggingPasteboard.string(forType: SevenZip.archiveDragMarker) == "1"
+            return copying ? .copy : .move
+        }
         return dragOperation(for: info)
     }
 
@@ -3443,7 +3464,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             return []
         case .pane(let source):
             paneDragActive = true
-            guard isPointInFileList(info.draggingLocation) else {
+            // 落点允许是文件区，也允许是路径栏的某一级（拖到上一级／上上级）
+            let pathHit = pathBarHit(atWindowPoint: info.draggingLocation)
+            guard pathHit != nil || isPointInFileList(info.draggingLocation) else {
                 setPaneDropHighlight(false)
                 return []
             }
@@ -3452,11 +3475,24 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
                 statusLabel.stringValue = L("源窗格与目标窗格是同一个目录，不需要移动")
                 return []
             }
-            setPaneDropHighlight(true)
+            let pathTarget = pathHit?.url
+            if let pathTarget, pathTarget.standardizedFileURL == source.currentURL.standardizedFileURL {
+                setPaneDropHighlight(false)
+                statusLabel.stringValue = L("源窗格已经在这个目录里")
+                return []
+            }
+            // 落在路径栏时不点亮整块文件区，由路径栏那一级自己亮
+            if pathTarget == nil {
+                setPaneDropHighlight(true)
+            } else {
+                paneDropHighlightView.isHidden = true
+            }
             let copying = NSEvent.modifierFlags.contains(.option)
+            let name = pathTarget.map { $0.lastPathComponent.isEmpty ? $0.path : $0.lastPathComponent }
+                ?? displayedDirectoryName
             statusLabel.stringValue = copying
-                ? L("松开即复制到“\(displayedDirectoryName)”")
-                : L("松开即移动到“\(displayedDirectoryName)” · 按住 ⌥ 为复制")
+                ? L("松开即复制到“\(name)”")
+                : L("松开即移动到“\(name)” · 按住 ⌥ 为复制")
             return copying ? .copy : .move
         }
     }
@@ -3476,25 +3512,26 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         if !on { paneDragActive = false }
     }
 
-    /// 松手：跨窗格拖放一律落到目标窗格的当前目录，再交给「移动到相邻窗格」的引擎
-    private func acceptPaneDrop(_ info: NSDraggingInfo, from source: PaneViewController) -> Bool {
+    /// 松手：跨窗格拖放落到目标目录（文件区＝目标窗格当前目录，路径栏＝被压住的那一级）
+    private func acceptPaneDrop(_ info: NSDraggingInfo, from source: PaneViewController, into destination: URL) -> Bool {
         let urls = (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
         guard !urls.isEmpty else { return false }
         let copying = NSEvent.modifierFlags.contains(.option)
         setPaneDropHighlight(false)
         endDropTracking()
+        let targetName = destination.lastPathComponent.isEmpty ? destination.path : destination.lastPathComponent
         // 引擎会弹冲突确认与进度窗，先退出拖放回调再跑，避免在拖拽会话里开模态循环
         DispatchQueue.main.async { [weak self, weak source] in
             guard let self, let source else { return }
             if copying {
-                let results = FileOperations.copyItems(urls, into: self.currentURL, move: false)
+                let results = FileOperations.copyItems(urls, into: destination, move: false)
                 self.refresh()
                 results.first.map { self.select(url: $0) }
                 self.flashStatus(results.isEmpty
                                  ? L("没有需要复制的项目")
-                                 : L("已复制 \(results.count) 个项目到“\(self.displayedDirectoryName)”"))
+                                 : L("已复制 \(results.count) 个项目到“\(targetName)”"))
             } else {
-                self.delegate?.pane(source, moveItems: urls, toPane: self.index)
+                self.delegate?.pane(source, moveItems: urls, into: destination)
             }
         }
         return true
@@ -3504,6 +3541,52 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func urlForDisplayedItem(at index: Int) -> URL? {
         guard index >= 0, index < displayedItems.count else { return nil }
         return displayedItems[index].url
+    }
+
+    // MARK: - 拖到路径栏的某一级（把项目往上移）
+
+    /// 拖动位置压在面包屑的某一级上时，返回那一级的下标与目录
+    func pathBarHit(atWindowPoint point: NSPoint) -> (index: Int, url: URL)? {
+        guard !isPathBarEditing, !pathControl.isHidden else { return nil }
+        let local = pathControl.convert(point, from: nil)
+        guard pathControl.bounds.contains(local),
+              let index = pathControl.componentIndex(at: local),
+              let url = pathControl.componentURL(at: index) else { return nil }
+        return (index, url)
+    }
+
+    /// 这批项目能不能移到／复制到这个目录。
+    /// 拖到当前目录本身（等于原地不动）、目标不可写、把文件夹拖进它自己的子孙目录，一律不行。
+    func canDrop(_ urls: [URL], into destination: URL) -> Bool {
+        guard !urls.isEmpty else { return false }
+        guard destination.standardizedFileURL != currentURL.standardizedFileURL else { return false }
+        guard FileManager.default.isWritableFile(atPath: destination.path) else { return false }
+        let target = destination.standardizedFileURL.path
+        for url in urls {
+            let source = url.standardizedFileURL.path
+            if target == source || target.hasPrefix(source + "/") { return false }
+        }
+        return true
+    }
+
+    /// 这次拖拽带着的项目：外部拖进来时由拖拽回调填，同一窗格自己拖时取自 draggingURLs
+    private var hoveredDragURLs: [URL] = []
+    private var hoveringDragURLs: [URL] { hoveredDragURLs.isEmpty ? draggingURLs : hoveredDragURLs }
+
+    /// 点亮 / 熄灭路径栏的某一级
+    private func setPathBarHighlight(_ index: Int?) {
+        pathControl.dropHighlightIndex = index
+    }
+
+    /// 拖拽离开路径栏时只熄灭路径栏的高亮，不影响文件区的高亮
+    func clearPathBarDropHighlight() {
+        setPathBarHighlight(nil)
+    }
+
+    /// 拖放结束后把路径控件恢复成当前目录（系统的路径控件会把拖入的文件名留在上面）
+    func restorePathControlURL() {
+        guard !isPathBarEditing else { return }
+        if pathControl.url != currentURL { pathControl.url = currentURL }
     }
 
     /// 整个窗格级别的拖放处理：落到当前目录
@@ -3538,6 +3621,23 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     /// 拖动经过时点亮目标文件夹（与「被选中」同样的蓝色），并更新状态栏提示；
     /// 传 nil 表示离开 / 松手，全部恢复
     func updateDropTarget(atWindowPoint point: NSPoint?) {
+        // 路径栏的某一级优先：无论同窗格自己拖还是跨窗格拖，压住哪一级就亮哪一级
+        if let point, let hit = pathBarHit(atWindowPoint: point) {
+            setDropTarget(index: nil)
+            if canDrop(hoveringDragURLs, into: hit.url) {
+                setPathBarHighlight(hit.index)
+                updateDropHint(hit.url)
+            } else {
+                setPathBarHighlight(nil)
+                updateDropHint(nil)
+                // 拖到「就是当前目录」那一级等于原地不动，明确说出来，避免以为没反应
+                if hit.url.standardizedFileURL == currentURL.standardizedFileURL {
+                    statusLabel.stringValue = L("拖到当前目录等于原地不动")
+                }
+            }
+            return
+        }
+        setPathBarHighlight(nil)
         // 跨窗格拖放：只亮整块文件区，不去点亮文件夹行（跨窗格一律落到目标窗格的当前目录）
         if paneDragActive {
             setDropTarget(index: nil)
@@ -3585,8 +3685,10 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func clearDropTarget() {
         let hadPaneHighlight = paneDragActive || !paneDropHighlightView.isHidden
         setDropTarget(index: nil)
+        setPathBarHighlight(nil)
         setPaneDropHighlight(false)
         updateDropHint(nil)
+        hoveredDragURLs = []
         if hadPaneHighlight { refreshStatus() }
     }
 
@@ -3633,7 +3735,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     func handleExternalDrop(_ info: NSDraggingInfo, into destination: URL) -> Bool {
         switch paneDragOrigin(info) {
         case .pane(let source):
-            return acceptPaneDrop(info, from: source)
+            return acceptPaneDrop(info, from: source, into: destination)
         case .foreign:
             setPaneDropHighlight(false)
             return false
@@ -3654,7 +3756,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private func performDrop(info: NSDraggingInfo, row: Int) -> Bool {
         switch paneDragOrigin(info) {
         case .pane(let source):
-            return acceptPaneDrop(info, from: source)
+            return acceptPaneDrop(info, from: source, into: currentURL)
         case .foreign:
             setPaneDropHighlight(false)
             return false
@@ -3813,7 +3915,17 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         // 按 Esc 取消时也会带着空操作结束，此时鼠标键还按着，不能当成“落在文件夹上”
         guard operation.isEmpty, !draggingURLs.isEmpty, NSEvent.pressedMouseButtons == 0 else { return }
         guard let window = view.window else { return }
-        let local = view.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+        let windowPoint = window.convertPoint(fromScreen: screenPoint)
+        // 松手点压在路径栏的某一级上：移到那一级（往上移、往上上级移都走这里）
+        if let hit = pathBarHit(atWindowPoint: windowPoint) {
+            guard canDrop(draggingURLs, into: hit.url) else { return }
+            let results = FileOperations.copyItems(draggingURLs, into: hit.url,
+                                                   move: !NSEvent.modifierFlags.contains(.option))
+            refresh()
+            results.first.map { select(url: $0) }
+            return
+        }
+        let local = view.convert(windowPoint, from: nil)
         guard view.bounds.contains(local), let target = folderURL(at: local, in: view) else {
             return
         }
@@ -3847,7 +3959,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         endDropTracking()
         switch paneDragOrigin(draggingInfo) {
         case .pane(let source):
-            return acceptPaneDrop(draggingInfo, from: source)
+            return acceptPaneDrop(draggingInfo, from: source, into: currentURL)
         case .foreign:
             setPaneDropHighlight(false)
             return false
@@ -3927,8 +4039,28 @@ final class PathBarView: NSView {
     }
 }
 
-/// 面包屑路径控件：点中路径元件走原来的跳转逻辑，点空白区域不拦截（交给父视图）
+/// 面包屑路径控件：点中路径元件走原来的跳转逻辑，点空白区域不拦截（交给父视图）。
+/// 拖放也由这里接管：系统的路径控件自带一套「把拖进来的文件当成新路径显示」的行为，
+/// 会抢在窗格之前把拖拽吃掉（表现为地址栏闪出一个文件名、然后什么都没发生），
+/// 所以必须显式覆盖掉，改成交给所属窗格落到被压住的那一级目录。
 final class PanePathControl: NSPathControl {
+    weak var hostPane: PaneViewController?
+
+    /// 拖动经过时点亮的那一级（下标）；nil 表示没有
+    var dropHighlightIndex: Int? {
+        didSet { if dropHighlightIndex != oldValue { needsDisplay = true } }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        registerForDraggedTypes([.fileURL])
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let cell = cell as? NSPathCell, !cell.pathComponentCells.isEmpty else { return nil }
         let local = convert(point, from: superview)
@@ -3938,6 +4070,102 @@ final class PanePathControl: NSPathControl {
             }
         }
         return nil
+    }
+
+    // MARK: - 拖放
+
+    /// 这次拖拽能不能落到当前被压住的那一级
+    private func dropOperation(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard let pane = hostPane,
+              let hit = pane.pathBarHit(atWindowPoint: sender.draggingLocation) else { return [] }
+        let urls = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+        guard pane.canDrop(urls, into: hit.url) else { return [] }
+        let copying = NSEvent.modifierFlags.contains(.option)
+            || sender.draggingPasteboard.string(forType: SevenZip.archiveDragMarker) == "1"
+        return copying ? .copy : .move
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        // 高亮与状态栏提示由窗格的轮询统一负责，这里只负责启动它
+        hostPane?.beginDropTracking()
+        return dropOperation(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        dropOperation(sender)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        hostPane?.clearPathBarDropHighlight()
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        !dropOperation(sender).isEmpty
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let pane = hostPane, let hit = pane.pathBarHit(atWindowPoint: sender.draggingLocation) else {
+            return false
+        }
+        let urls = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]) ?? []
+        guard pane.canDrop(urls, into: hit.url) else { return false }
+        pane.clearDropTarget()
+        return pane.handleExternalDrop(sender, into: hit.url)
+    }
+
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) {
+        // 不调 super：系统路径控件会在这里把拖进来的文件当成新路径显示在地址栏
+        hostPane?.clearDropTarget()
+        hostPane?.restorePathControlURL()
+    }
+
+    /// 各级路径元件的矩形（本视图坐标）
+    private func componentRects() -> [NSRect] {
+        guard let cell = cell as? NSPathCell else { return [] }
+        return cell.pathComponentCells.map { cell.rect(of: $0, withFrame: bounds, in: self) }
+    }
+
+    /// 本视图坐标压在哪一级元件上。压在两个元件之间的小箭头上时取最近的一级；
+    /// 最后一个元件右侧的空白不吸附（那里点一下是切成 bash 路径的区域）。
+    func componentIndex(at local: NSPoint) -> Int? {
+        let rects = componentRects()
+        guard !rects.isEmpty else { return nil }
+        for (index, rect) in rects.enumerated() where rect.contains(local) { return index }
+        guard local.y >= bounds.minY, local.y <= bounds.maxY,
+              let first = rects.first, let last = rects.last,
+              local.x > first.minX, local.x < last.maxX else { return nil }
+        var best: Int?
+        var bestDistance = CGFloat.greatestFiniteMagnitude
+        for (index, rect) in rects.enumerated() {
+            let distance = abs(local.x - rect.midX)
+            if distance < bestDistance {
+                bestDistance = distance
+                best = index
+            }
+        }
+        return best
+    }
+
+    /// 某一级元件对应的目录
+    func componentURL(at index: Int) -> URL? {
+        guard let cell = cell as? NSPathCell,
+              index >= 0, index < cell.pathComponentCells.count else { return nil }
+        return cell.pathComponentCells[index].url
+    }
+
+    /// 拖动经过时给那一级画一层淡底 + 细边，和列表里「目标文件夹亮起来」一致
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard let index = dropHighlightIndex, let cell = cell as? NSPathCell,
+              index < cell.pathComponentCells.count else { return }
+        let rect = cell.rect(of: cell.pathComponentCells[index], withFrame: bounds, in: self)
+            .insetBy(dx: -3, dy: -1)
+        let path = NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
+        NSColor.controlAccentColor.withAlphaComponent(0.22).setFill()
+        path.fill()
+        NSColor.controlAccentColor.withAlphaComponent(0.85).setStroke()
+        path.lineWidth = 1
+        path.stroke()
     }
 }
 

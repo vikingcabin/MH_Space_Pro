@@ -488,6 +488,8 @@ enum Localization {
         "点击方框后按下组合键即可更换；按 Esc 取消录制": "Click the box and press the key combination to change; press Esc to cancel recording",
         "点击路径栏空白处：切换成 bash 格式路径，可框选或 ⌘C 复制": "Click on the blank space of the path bar: switch to bash format path, you can select it by box or copy it with ⌘C",
         "状态": "Status",
+        "拖到当前目录等于原地不动": "Dropping onto the current directory does nothing",
+        "源窗格已经在这个目录里": "The source pane is already in this directory",
         "用 # 替换当前名称#": "Replace current name with #",
         "用 7-Zip 打开": "Open with 7-Zip",
         "用于「默认参数压缩」与压缩窗口的初始选择；RAR 需使用其他工具创建。": "For initial selection of \"Compression with Default Parameters\" and compression window; RAR needs to be created using other tools.",

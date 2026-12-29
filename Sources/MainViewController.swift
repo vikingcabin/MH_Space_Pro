@@ -516,24 +516,32 @@ final class MainViewController: NSViewController, PaneDelegate, SidebarDelegate,
         return PaneMoveMenuItem(title: geometry.title, targets: targets)
     }
 
-    /// 把项目移动到指定窗格（剪切语义：复制校验通过后才删源文件）
+    /// 把项目移动到指定窗格（同卷改名、跨卷才复制校验后删源）
     func pane(_ pane: PaneViewController, moveItems urls: [URL], toPane index: Int) {
         guard panes.indices.contains(index), PaneMoveGeometry.canMove(from: pane, to: panes[index]) else { return }
-        let target = panes[index]
-        let destination = target.currentURL
+        performMove(urls, into: panes[index].currentURL, from: pane)
+    }
+
+    /// 把项目移动到指定目录：拖到目标窗格路径栏的某一级时用（往上移、上上级移）
+    func pane(_ pane: PaneViewController, moveItems urls: [URL], into destination: URL) {
+        performMove(urls, into: destination, from: pane)
+    }
+
+    private func performMove(_ urls: [URL], into destination: URL, from pane: PaneViewController) {
         let result = PaneMoveEngine.move(urls, into: destination, window: pane.view.window)
 
-        pane.refresh()
-        target.refresh()
+        // 目标目录可能属于任意窗格，统一刷新，避免哪个窗格停在旧内容上
+        panes.forEach { $0.refresh() }
 
         if !result.failures.isEmpty {
             Dialog.alert(title: L("移动失败"), message: result.failures.joined(separator: "\n"),
                          window: pane.view.window)
         }
 
+        let targetName = destination.lastPathComponent.isEmpty ? destination.path : destination.lastPathComponent
         var parts: [String] = []
         if result.movedCount > 0 {
-            parts.append(L("已移动 \(result.movedCount) 个项目到“\(destination.lastPathComponent)”"))
+            parts.append(L("已移动 \(result.movedCount) 个项目到“\(targetName)”"))
         }
         if !result.skipped.isEmpty {
             parts.append(L("跳过 \(result.skipped.count) 个同名项目"))

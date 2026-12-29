@@ -135,8 +135,9 @@ private enum PaneMoveDialog {
 // MARK: - 移动引擎
 
 /// 「移动到相邻窗格」的执行引擎。
-/// 安全策略：每个项目先完整复制到目标位置，逐项核对（大小 / 目录结构）通过后才删除源文件；
-/// 覆盖同名项目时先复制到隐藏临时名，核对通过后才替换，任何一步失败都不会丢数据。
+/// 移动策略：同一卷内（含 SMB 等网络挂载）直接发服务端改名——原子、不搬运字节、不产生删除记录；
+/// 只有跨卷、或服务端拒绝改名时，才退回收「复制到目标 → 逐项核对 → 删源」。
+/// 覆盖同名项目仍走「先复制到隐藏临时名、核对通过再替换」，任何一步失败都不会丢数据。
 enum PaneMoveEngine {
     struct Result {
         var movedCount: Int = 0
@@ -148,6 +149,8 @@ enum PaneMoveEngine {
     }
 
     private enum Step {
+        /// 同一文件系统内直接改名：不搬运字节，瞬间完成
+        case rename(source: URL, destination: URL)
         /// 复制一项到目标路径；replacing 表示目标已存在、需要在核对通过后替换
         case copy(source: URL, destination: URL, replacing: Bool, size: Int64)
         /// 合并结束后，源文件夹若已空则删掉它
@@ -197,7 +200,9 @@ enum PaneMoveEngine {
 
         // ===== 阶段 2：按计划搬运（后台线程 + 进度窗，主线程嵌套 runloop 保持响应）=====
         let state = CopyProgressState()
-        let showProgress = planner.totalBytes >= 4 * 1024 * 1024 || planner.steps.count >= 20
+        // 全部走改名时不开进度窗：改名没有进度可讲，开窗只会闪一下
+        let showProgress = planner.hasCopyStep &&
+            (planner.totalBytes >= 4 * 1024 * 1024 || planner.moveStepCount >= 20)
         var controller: CopyProgressWindowController?
         if showProgress {
             let sourceLabel = items.first?.deletingLastPathComponent().lastPathComponent ?? L("项目")
@@ -206,7 +211,7 @@ enum PaneMoveEngine {
                                                        source: sourceLabel,
                                                        destination: directory.lastPathComponent,
                                                        move: true,
-                                                       itemCount: planner.copyStepCount)
+                                                       itemCount: planner.moveStepCount)
             progress.setCancelHandler { state.cancel() }
             progress.show()
             controller = progress
@@ -225,6 +230,22 @@ enum PaneMoveEngine {
             for step in steps {
                 if state.isCancelled { stop = true; break }
                 switch step {
+                case .rename(let source, let destination):
+                    if FileOperations.renameDirect(source, to: destination) {
+                        copied += 1
+                    } else {
+                        // 服务端拒绝改名（权限 / 目标被占 / 对方文件系统不支持）→ 退回复制 + 校验 + 删源
+                        do {
+                            try copyVerified(source: source, destination: destination,
+                                             replacing: false, state: state)
+                            copied += 1
+                        } catch {
+                            if !state.isCancelled {
+                                failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
+                            }
+                            stop = true
+                        }
+                    }
                 case .copy(let source, let destination, let replacing, let size):
                     state.setCurrentFile(source.lastPathComponent, index: copied, total: size,
                                          folder: isRealFolder(source))
@@ -291,6 +312,12 @@ enum PaneMoveEngine {
         private(set) var totalBytes: Int64 = 0
 
         var copyStepCount: Int { steps.filter { if case .copy = $0 { return true }; return false }.count }
+        /// 需要真正搬运字节的步骤只有 copy；全是 rename 时不必开进度窗
+        var hasCopyStep: Bool { copyStepCount > 0 }
+        /// 实际要动文件的步骤数（合并收尾的空目录清理不算）
+        var moveStepCount: Int {
+            steps.filter { if case .removeSourceFolderIfEmpty = $0 { return false }; return true }.count
+        }
 
         init(window: NSWindow?, resolver: ConflictResolver?) {
             self.window = window
@@ -356,6 +383,12 @@ enum PaneMoveEngine {
         }
 
         private func appendCopy(source: URL, destination: URL, replacing: Bool) {
+            // 同卷且目标位置还是空的：直接记一条改名，连大小都不用统计
+            // （网络卷上递归统计大小才是拖个文件夹就卡死的主因）
+            if !replacing && FileOperations.sameVolume(source, destination.deletingLastPathComponent()) {
+                steps.append(.rename(source: source, destination: destination))
+                return
+            }
             let size = FileOperations.recursiveSize(of: source)
             totalBytes += size
             steps.append(.copy(source: source, destination: destination, replacing: replacing, size: size))
