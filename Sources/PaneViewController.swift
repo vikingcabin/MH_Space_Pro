@@ -1801,6 +1801,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
                 // 与本次加载结果对应的目录时间戳，供 2 秒自动刷新比对
                 self.lastDirectoryStamp = self.directoryStamp(directory)
                 self.applyFilterAndSort()
+                // 新建文件夹 → 立刻进入就地改名（要等这批列表回填完才有行可盖输入框）
+                self.startPendingRenameIfNeeded()
             }
             // 首次进入含 .app 的目录：后台批量计算并缓存 bundle 大小，完成后静默刷新该批行。
             // 已有缓存的 app 直接命中，不再实时遍历。
@@ -2271,7 +2273,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     func select(url: URL) {
-        guard let index = displayedItems.firstIndex(where: { $0.url == url }) else { return }
+        guard let index = displayedItems.firstIndex(where: { $0.url.standardizedFileURL.path == url.standardizedFileURL.path }) else { return }
         if viewMode == .list {
             tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
             tableView.scrollRowToVisible(index)
@@ -2472,12 +2474,40 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     @objc func newFolder() {
-        let name = Dialog.textInput(title: L("新建文件夹"), message: L("请输入文件夹名称："), defaultValue: L("新建文件夹"), confirmTitle: L("创建"), window: view.window) ?? ""
-        guard !name.isEmpty else { return }
-        if let url = FileOperations.createFolder(in: currentURL, named: name) {
-            refresh()
-            select(url: url)
+        // 与访达一致：不弹输入框，直接在当前位置建一个「未命名文件夹」，随即进入就地改名待命。
+        // 目录是异步加载的，这里只记下目标，等刷新回填后再把改名框盖上去。
+        guard let url = FileOperations.createFolder(in: currentURL, named: L("未命名文件夹")) else { return }
+        pendingRenameURL = url
+        refresh()
+    }
+
+    /// 新建文件夹后要立刻进入就地改名的目标；目录加载完成时消费一次
+    private var pendingRenameURL: URL?
+
+    /// 新建文件夹后进入就地改名。目录读取和网格排版都是异步的，
+    /// 万一这一轮还没生成可用的行视图（图标视图尤其），下一轮再试，最多重试两次。
+    private func startPendingRenameIfNeeded(attempt: Int = 0) {
+        guard let url = pendingRenameURL else { return }
+        guard url.deletingLastPathComponent().standardizedFileURL.path == currentURL.standardizedFileURL.path else {
+            // 期间切到别的目录就不再补做改名，文件夹本身留着
+            pendingRenameURL = nil
+            return
         }
+        guard let index = displayedItems.firstIndex(where: { $0.url.standardizedFileURL.path == url.standardizedFileURL.path }) else {
+            pendingRenameURL = nil
+            return
+        }
+        view.layoutSubtreeIfNeeded()
+        guard renameAnchor(forItemAt: index) != nil else {
+            guard attempt < 2 else {
+                pendingRenameURL = nil
+                return
+            }
+            DispatchQueue.main.async { [weak self] in self?.startPendingRenameIfNeeded(attempt: attempt + 1) }
+            return
+        }
+        pendingRenameURL = nil
+        beginInlineRename(for: url)
     }
 
     // MARK: - 就地重命名（Windows 资源管理器风格）
@@ -2493,7 +2523,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         // 先把上一个未提交的编辑收尾，再按最新数据定位
         commitInlineRename()
         endPathBarEditing()
-        guard let itemIndex = displayedItems.firstIndex(where: { $0.url == url }) else { return }
+        // 按路径字符串比对：contentsOfDirectory 返回的目录 URL 带“是目录”标记，
+        // 与 appendingPathComponent 拼出来的 URL 直接用 == 不相等（新建文件夹就是这个坑）
+        guard let itemIndex = displayedItems.firstIndex(where: { $0.url.standardizedFileURL.path == url.standardizedFileURL.path }) else { return }
         delegate?.paneDidBecomeActive(self)
         select(url: url)
 
@@ -2647,7 +2679,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// 改名框出现期间盯住本 App 内的每一次鼠标按下：
     /// 只要落点不在输入框内部（另一个文件、同一行后面、另一个窗格、同一窗口别的窗格/工具栏），
-    /// 立刻取消改名（还原原文件名），点击本身照常生效 —— 即变成正常选中，而不是挂着改名状态。
+    /// 与访达一致——先确认改名，再让这一下点击照常生效（变成正常选中）。
+    /// 只有 Esc 才算取消。
     private func installRenameDismissMonitor() {
         removeRenameDismissMonitor()
         renameClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
@@ -2655,14 +2688,14 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             let pointInField = field.convert(event.locationInWindow, from: nil)
             if !field.bounds.contains(pointInField) {
                 self.renameDismissedAt = ProcessInfo.processInfo.systemUptime
-                self.cancelInlineRename()
+                self.commitInlineRename()
             }
             return event
         }
-        // 切到别的 App（点到别的窗口、Dock、菜单栏）同样算「点到名字之外」
+        // 切到别的 App（点到别的窗口、Dock、菜单栏）同样算「点到名字之外」，一并确认
         renameAppResignObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.cancelInlineRename()
+            self?.commitInlineRename()
         }
     }
 

@@ -404,6 +404,7 @@ enum Localization {
         "文稿": "Documents",
         "新名称": "new name",
         "新建文件夹": "New Folder",
+        "未命名文件夹": "untitled folder",
         "新建窗口": "New window",
         "新扩展名：": "New extension:",
         "新窗口": "new window",

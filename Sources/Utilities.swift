@@ -1571,6 +1571,8 @@ enum Dialog {
         // 提前建好弹窗并把输入框设为初始焦点，保证打开就能直接打字、按 Delete 删字
         alert.layout()
         alert.window.initialFirstResponder = field
+        // 默认值全选：直接打字即替换（与访达新建文件夹一致），不必先删掉默认名字
+        field.selectText(nil)
         let response = alert.runModal()
         guard response == .alertFirstButtonReturn else { return nil }
         return field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2099,7 +2101,7 @@ enum FileOperations {
     }
 
     static func createFolder(in directory: URL, named name: String) -> URL? {
-        let url = uniqueURL(for: directory.appendingPathComponent(name))
+        let url = folderCreationURL(in: directory, named: name)
         do {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
             FileUndoStack.shared.record(L("新建文件夹")) {
@@ -2109,6 +2111,19 @@ enum FileOperations {
         } catch {
             Dialog.alert(title: L("无法新建文件夹"), message: error.localizedDescription)
             return nil
+        }
+    }
+
+    /// 新建文件夹的同名去重，跟访达一致：依次追加「 2」「 3」。
+    /// 复制、粘贴等场景仍沿用通用的「名字 (2)」写法，因此这里单独实现，不改动 uniqueURL。
+    private static func folderCreationURL(in directory: URL, named name: String) -> URL {
+        let first = directory.appendingPathComponent(name)
+        guard FileManager.default.fileExists(atPath: first.path) else { return first }
+        var index = 2
+        while true {
+            let candidate = directory.appendingPathComponent("\(name) \(index)")
+            if !FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+            index += 1
         }
     }
 
