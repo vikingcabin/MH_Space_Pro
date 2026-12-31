@@ -930,6 +930,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     private var pathMenuButton = NSButton()
     /// 路径栏右端的放大镜：点开查找面板
     private var pathFindButton = NSButton()
+    /// 路径栏右端最左那颗星：把当前目录加进侧栏「快速访问」，已收藏时变实心黄
+    private var quickAccessButton = NSButton()
     private let pathEditField = PathBashField()
     private var isPathBarEditing = false
     /// 查找结果跳转到某个目录后，等列表加载完再选中这一项
@@ -1013,6 +1015,12 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
             self,
             selector: #selector(screenshotSaved(_:)),
             name: .mhSpaceProScreenshotSaved,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(quickAccessListChanged),
+            name: .mhSpaceProCustomPathsChanged,
             object: nil
         )
         startAutoRefresh()
@@ -1201,6 +1209,9 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
         pathFindButton = makeToolbarButton(symbol: "magnifyingglass", toolTip: L("查找"), action: #selector(openFindPanel))
         pathBarView.addSubview(pathFindButton)
+
+        quickAccessButton = makeToolbarButton(symbol: "star", toolTip: L("添加到快速访问"), action: #selector(toggleQuickAccess))
+        pathBarView.addSubview(quickAccessButton)
 
         backgroundImageView.frame = view.bounds
         backgroundImageView.imageScaling = .scaleAxesIndependently
@@ -1699,8 +1710,10 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
 
         pathMenuButton.frame = NSRect(x: max(0, pathBarView.bounds.width - 28), y: 0, width: 24, height: 26)
         pathFindButton.frame = NSRect(x: max(0, pathBarView.bounds.width - 54), y: 0, width: 24, height: 26)
+        quickAccessButton.frame = NSRect(x: max(0, pathBarView.bounds.width - 81), y: 0, width: 24, height: 26)
+        // 右侧按钮区原有两颗（查找 / 路径操作），多出这颗星，面包屑相应让出 26pt
         pathControl.frame = NSRect(x: 6, y: 0,
-                                   width: max(60, pathBarView.bounds.width - 66), height: 26)
+                                   width: max(60, pathBarView.bounds.width - 92), height: 26)
         if isPathBarEditing {
             pathEditField.frame = pathControl.frame.insetBy(dx: 0, dy: 2)
         }
@@ -1803,6 +1816,8 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
                 self.applyFilterAndSort()
                 // 新建文件夹 → 立刻进入就地改名（要等这批列表回填完才有行可盖输入框）
                 self.startPendingRenameIfNeeded()
+                // 目录可能刚被删除 / 卷被推出，星的可点状态要跟着这次加载结果更新
+                self.updateQuickAccessButton()
             }
             // 首次进入含 .app 的目录：后台批量计算并缓存 bundle 大小，完成后静默刷新该批行。
             // 已有缓存的 app 直接命中，不再实时遍历。
@@ -1942,6 +1957,7 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
         generationTick()
         loadItems()
         updateNavigationButtons()
+        updateQuickAccessButton()
         delegate?.paneDidChangeState(self)
     }
 
@@ -2018,6 +2034,47 @@ final class PaneViewController: NSViewController, NSTableViewDataSource, NSTable
     @objc func openFindPanel() {
         activate()
         FindWindowController.shared.present(sourcePane: self)
+    }
+
+    // MARK: - 快速访问（路径栏右端那颗星）
+
+    /// 当前目录能否加进快速访问：必须真实存在且是目录（卷弹出后就不行）
+    private var isCurrentDirectoryAccessible: Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: currentURL.path, isDirectory: &isDirectory)
+            && isDirectory.boolValue
+    }
+
+    /// 点星：未收藏就加进侧栏「快速访问」并变黄，已收藏就移出并变回空心
+    @objc func toggleQuickAccess() {
+        activate()
+        guard isCurrentDirectoryAccessible else { return }
+        let path = currentURL.standardizedFileURL.path
+        if AppSettings.isInQuickAccess(path: path) {
+            AppSettings.removeQuickAccess(path: path)
+            showTransientStatus(L("已从快速访问移除"))
+        } else {
+            let name = currentURL.lastPathComponent.isEmpty ? "/" : currentURL.lastPathComponent
+            AppSettings.addQuickAccess(path: path, title: name)
+            showTransientStatus(L("已添加到快速访问"))
+        }
+        updateQuickAccessButton()
+    }
+
+    /// 星跟着当前目录与侧栏列表走：空心=未收藏，实心黄=已收藏，目录不可访问=变灰点不动
+    private func updateQuickAccessButton() {
+        let accessible = isCurrentDirectoryAccessible
+        let starred = accessible && AppSettings.isInQuickAccess(path: currentURL.standardizedFileURL.path)
+        quickAccessButton.isEnabled = accessible
+        quickAccessButton.image = Symbol.image(starred ? "star.fill" : "star", fallback: "NSActionTemplate")
+        quickAccessButton.contentTintColor = starred ? .systemYellow : (accessible ? .labelColor : .disabledControlTextColor)
+        // 悬停提示走项目自己的 TooltipButton，文案跟着状态换
+        (quickAccessButton as? TooltipButton)?.tooltipText = starred ? L("从快速访问移除") : L("添加到快速访问")
+    }
+
+    /// 侧栏「快速访问」增删后（任意窗格、偏好设置、NAS 挂载点）都重算这颗星
+    @objc private func quickAccessListChanged() {
+        updateQuickAccessButton()
     }
 
     /// 查找结果跳转：进入该项所在目录并选中它

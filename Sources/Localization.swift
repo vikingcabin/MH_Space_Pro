@@ -264,6 +264,8 @@ enum Localization {
         "居中": "center",
         "已#": "Already#",
         "已创建压缩包：#": "Compressed package created: #",
+        "已从快速访问移除": "Removed from quick access",
+        "已添加到快速访问": "Added to quick access",
         "已启用的菜单项": "Enabled menu items",
         "已使用 #": "Used #",
         "已使用容量": "Used capacity",

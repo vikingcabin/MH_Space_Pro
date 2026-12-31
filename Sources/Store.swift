@@ -389,8 +389,27 @@ enum AppSettings {
 
     static func removeQuickAccess(path: String) {
         var items = quickAccessItems
-        items.removeAll { $0.path == path }
+        let target = URL(fileURLWithPath: path).standardizedFileURL.path
+        items.removeAll { URL(fileURLWithPath: $0.path).standardizedFileURL.path == target }
         quickAccessItems = items
+    }
+
+    /// 某个目录是否已经在「快速访问」里（按路径比对，不受 URL 的「是目录」标记影响）
+    static func isInQuickAccess(path: String) -> Bool {
+        let target = URL(fileURLWithPath: path).standardizedFileURL.path
+        return quickAccessItems.contains { URL(fileURLWithPath: $0.path).standardizedFileURL.path == target }
+    }
+
+    /// 把目录加进「快速访问」，已在列表里则什么都不做
+    @discardableResult
+    static func addQuickAccess(path: String, title: String? = nil, icon: String = "folder") -> Bool {
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        guard !isInQuickAccess(path: url.path) else { return false }
+        var items = quickAccessItems
+        let name = url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent
+        items.append(QuickAccessItem(title: title ?? name, path: url.path, icon: icon))
+        quickAccessItems = items
+        return true
     }
 
     /// 已配置的 NAS 挂载点（不含密码，密码在 Keychain）
